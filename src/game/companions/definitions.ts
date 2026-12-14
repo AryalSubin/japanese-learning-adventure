@@ -1,0 +1,153 @@
+import type { CompanionDefinition } from '../../types/game';
+
+/**
+ * Original companion characters. Each is composed by the CompanionAvatar
+ * renderer from these data fields (ears, tail, marking, palette), so a new
+ * companion only needs a new entry here.
+ */
+export const STARTER_COMPANION_ID = 'companion-mochi';
+
+export const COMPANIONS: readonly CompanionDefinition[] = [
+  {
+    id: STARTER_COMPANION_ID,
+    name: 'Mochi',
+    species: 'Rice-cake sprite',
+    category: 'companion',
+    rarity: 'common',
+    description: 'A soft, round spirit born from a festival rice cake. Cheers loudly for every new character you learn.',
+    unlocks: [{ type: 'starter' }],
+    palette: { body: '#FFF8EC', belly: '#FFFFFF', accent: '#EDB6C4', outline: '#3B312B' },
+    ears: 'none',
+    tail: 'none',
+    marking: 'blush',
+    lines: {
+      greet: ['Ready to learn?', 'Welcome back!', 'Let\'s read something new!'],
+      correct: ['Yes!', 'Perfect!', 'You got it!', 'すごい! (Amazing!)'],
+      incorrect: ['Almost! Look again.', 'We\'ll get it next time.', 'Tricky one!'],
+      levelUp: ['Level up! I\'m so proud!', 'We\'re getting stronger!'],
+    },
+  },
+  {
+    id: 'companion-kitsu',
+    name: 'Kitsu',
+    species: 'Fox spirit',
+    category: 'companion',
+    rarity: 'uncommon',
+    description: 'A clever fox spirit who knows every shortcut through the forest, and every confusing kana pair.',
+    price: 400,
+    unlocks: [{ type: 'shop' }],
+    palette: { body: '#E8893E', belly: '#FFF2E0', accent: '#C3352B', outline: '#3B2418' },
+    ears: 'pointy',
+    tail: 'fluffy',
+    marking: 'none',
+    lines: {
+      greet: ['Back again? Clever.', 'The forest whispers your name.'],
+      correct: ['Sharp eyes!', 'Clever!', 'Exactly right.'],
+      incorrect: ['Ah, a trick of the forest.', 'Look closely at the shape.'],
+      levelUp: ['Your tails grow too, in a way.'],
+    },
+  },
+  {
+    id: 'companion-tama',
+    name: 'Tama',
+    species: 'Lucky cat',
+    category: 'companion',
+    rarity: 'uncommon',
+    description: 'A cheerful cat who waves luck your way. Especially fond of the N row (ねこ starts with ね!).',
+    price: 500,
+    unlocks: [{ type: 'shop' }],
+    palette: { body: '#FFFDF6', belly: '#FFFFFF', accent: '#C3352B', outline: '#3B312B' },
+    ears: 'cat',
+    tail: 'thin',
+    marking: 'spots',
+    lines: {
+      greet: ['にゃ! Hello!', 'Lucky day for learning.'],
+      correct: ['Purrfect!', 'にゃ! Right!'],
+      incorrect: ['Paws and try again.'],
+      levelUp: ['Lucky level up!'],
+    },
+  },
+  {
+    id: 'companion-usa',
+    name: 'Usa',
+    species: 'Moon rabbit',
+    category: 'companion',
+    rarity: 'uncommon',
+    description: 'A rabbit from the moon who loves neat handwriting. Joins you after your first writing practice.',
+    price: 450,
+    unlocks: [{ type: 'achievement', achievementId: 'writing-apprentice' }, { type: 'shop' }],
+    palette: { body: '#F4EFF7', belly: '#FFFFFF', accent: '#B39BD0', outline: '#3A3142' },
+    ears: 'long',
+    tail: 'round',
+    marking: 'blush',
+    lines: {
+      greet: ['Shall we write something?', 'Good evening… or morning?'],
+      correct: ['Lovely!', 'Neat and right.'],
+      incorrect: ['Stroke by stroke, we\'ll get there.'],
+      levelUp: ['Hop! Level up!'],
+    },
+  },
+  {
+    id: 'companion-ponta',
+    name: 'Ponta',
+    species: 'Tanuki',
+    category: 'companion',
+    rarity: 'rare',
+    description: 'A jolly tanuki who drums on his belly when you get things right. Joins explorers who learn half the basic kana.',
+    price: 600,
+    unlocks: [{ type: 'achievement', achievementId: 'kana-explorer' }, { type: 'shop' }],
+    palette: { body: '#8E7056', belly: '#EBDCC3', accent: '#3E3229', outline: '#2E241C' },
+    ears: 'round',
+    tail: 'fluffy',
+    marking: 'mask',
+    lines: {
+      greet: ['Pon-poko! Let\'s go!', 'Another adventure!'],
+      correct: ['Pon! Correct!', 'Ha-ha! Yes!'],
+      incorrect: ['Oops! Shake it off.'],
+      levelUp: ['Pon-poko-pon! Level up!'],
+    },
+  },
+  {
+    id: 'companion-koi',
+    name: 'Kohaku',
+    species: 'Koi spirit',
+    category: 'companion',
+    rarity: 'epic',
+    description: 'A koi who swam up a waterfall and became a spirit. Appears to learners with a strong memory.',
+    price: 900,
+    unlocks: [{ type: 'achievement', achievementId: 'memory-master' }, { type: 'shop' }],
+    palette: { body: '#F8F3EA', belly: '#FFFFFF', accent: '#E2683C', outline: '#3B2C26' },
+    ears: 'none',
+    tail: 'fin',
+    marking: 'scales',
+    lines: {
+      greet: ['Upstream we go.', 'The water is calm today.'],
+      correct: ['Flowing well!', 'Splendid.'],
+      incorrect: ['Even koi slip on stones.'],
+      levelUp: ['A step up the waterfall!'],
+    },
+  },
+  {
+    id: 'companion-ryu',
+    name: 'Ryūta',
+    species: 'Little dragon',
+    category: 'companion',
+    rarity: 'legendary',
+    description: 'A young dragon who only bonds with true Hiragana Heroes: learners who know all 46 basic characters.',
+    unlocks: [{ type: 'achievement', achievementId: 'hiragana-hero' }],
+    palette: { body: '#6FA88A', belly: '#F3E6C3', accent: '#C49A2C', outline: '#1F3A2E' },
+    ears: 'horns',
+    tail: 'thin',
+    marking: 'scales',
+    lines: {
+      greet: ['The hero returns!', 'りゅう is my name in hiragana.'],
+      correct: ['Mighty!', 'A hero\'s answer.'],
+      incorrect: ['Even dragons misread sometimes.'],
+      levelUp: ['ROAR! Level up!'],
+    },
+  },
+];
+
+export function getCompanion(id: string): CompanionDefinition | undefined {
+  return COMPANIONS.find((c) => c.id === id);
+}

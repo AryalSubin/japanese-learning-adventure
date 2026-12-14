@@ -1,0 +1,144 @@
+# Japanese Learning Adventure (かなのたび)
+
+An offline-first web app for learning Japanese from zero. It starts with hiragana, then moves on to voiced sounds, combinations, pronunciation rules and your first words and sentences. Lessons, spaced-repetition revision and optional writing practice are wrapped in a gentle adventure with a companion, a map, collectibles and daily missions.
+
+The app is a **frontend-only** React + TypeScript application. There is no server, account, database service or cloud sync. Your progress is stored in your browser (IndexedDB), and the built app is a folder of static files that works offline once loaded.
+
+## Quick start
+
+Requires Node.js 20 or newer (tested with Node 24). Node and npm are used **only as development and build tools**; nothing runs on a server at runtime.
+
+```bash
+npm install        # install dependencies
+npm run dev        # start the Vite dev server at http://localhost:5173
+npm run build      # type-check and build static files into dist/
+npm run preview    # serve dist/ at http://localhost:4173 to test the real build
+```
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Vite dev server with hot reload. The service worker is disabled in dev. |
+| `npm run build` | Type-checks, then writes the production build and service worker to `dist/`. |
+| `npm run preview` | Serves `dist/` locally. Use it to test offline mode and installation. |
+| `npm run typecheck` | Type-checks app and tooling code. |
+| `npm test` | Unit and component tests (Vitest + React Testing Library + fake IndexedDB). |
+| `npm run test:e2e` | Builds, then runs end-to-end tests (Playwright) against `vite preview`. |
+| `npm run generate:strokes` | Rebuilds stroke-order data from KanjiVG (needs internet; cached afterwards). |
+| `npm run generate:icons` | Re-renders the PWA icons in `public/icons/`. |
+| `npm run copy:fonts` | Copies the needed font subsets from `@fontsource` into `src/assets/fonts/`. |
+
+End-to-end tests use your installed Google Chrome by default. To use Playwright's own browser instead, run `npx playwright install chromium`, then `PW_CHANNEL=chromium npm run test:e2e`.
+
+### Why Vite, not "Live Server"
+
+Use `npm run dev` for development and `npm run preview` to check the production build. Don't open `index.html` directly or serve the project folder with a VS Code "Live Server"-style extension:
+
+- The source is TypeScript and JSX. Browsers can't run it until Vite compiles it.
+- Imports such as `react` or `dexie` are package names that Vite resolves. A plain static server can't.
+- Routes like `/learn/h1-k` need a fallback to `index.html`. `vite preview` and the service worker provide it.
+- The service worker and the virtual PWA modules only exist in the Vite build.
+
+A static server is fine for the **built** `dist/` folder, as long as it serves `index.html` for unknown paths (see Deployment).
+
+## Deployment
+
+`npm run build` produces `dist/`, a self-contained static site. Host it on any static host (GitHub Pages, Netlify, Cloudflare Pages, an nginx folder, and so on). Two requirements:
+
+1. **HTTPS.** Service workers, installation and persistent storage only work over HTTPS, or on `http://localhost` during development.
+2. **SPA fallback.** Unknown paths must return `index.html`, so that deep links like `/practice/revision` work on first load. After the first load, the service worker handles this offline.
+
+By default the app is built for the site root (`/`). To serve it from a subfolder, set `BASE_PATH` at build time (with leading and trailing slashes), for example `BASE_PATH=/kana/ npm run build`.
+
+### GitHub Pages
+
+[.github/workflows/deploy.yml](.github/workflows/deploy.yml) builds and publishes the site on every push to `main`. It runs the unit tests, builds with `BASE_PATH=/<repo-name>/`, and copies `index.html` to `404.html` because Pages has no SPA fallback. The site appears at `https://<user>.github.io/<repo-name>/`.
+
+One-time setup: in the repository, go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
+
+Progress is stored per origin, and every Pages project site of one account shares the origin `https://<user>.github.io`. The app's database has its own name, so other sites there won't overwrite it, but they could read it.
+
+## Browser requirements and data
+
+- **Supported browsers:** current Chrome, Edge, Firefox and Safari (desktop and mobile). The app needs IndexedDB. If the browser blocks it (some private modes), the app explains this instead of failing silently.
+- **Where progress lives:** in IndexedDB, scoped to the site's origin (scheme + host + port). `localhost:5173` (dev) and `localhost:4173` (preview) are different origins, so they have **separate progress**. So does each deployed domain.
+- **Clearing data:** clearing site data or browsing history, uninstalling the browser, or private-mode windows will **erase progress**. The app asks the browser for persistent storage, and you can request it again in Settings → Storage. Browsers may still evict data when the device runs very low on space.
+- **Backups:** Settings → Your data → *Export backup* downloads `japanese-learning-backup.json`. *Import backup* works like this:
+  1. It validates the file first; an invalid file changes nothing.
+  2. It saves a recovery point of your current data.
+  3. It asks for confirmation.
+  4. It **replaces** your progress in a single transaction.
+
+  *Reset progress* also saves a recovery point first. The last 10 recovery points can be restored from Settings.
+- **Offline:** after the first visit, the whole app (code, fonts, icons, curriculum, stroke data) is cached by the service worker and works without a connection. When a new version is deployed, the app offers to reload.
+- **Installation:** in Chrome/Edge use *Install app*. On iOS Safari use *Share → Add to Home Screen*.
+- **Pronunciation:** uses the Web Speech API with a Japanese (`ja-JP`) voice installed on your device. Availability varies:
+  - Windows and macOS include Japanese voices (on Windows you may need to add the Japanese speech pack in *Settings → Time & language → Speech*).
+  - Android uses Google TTS.
+  - On Linux, Chrome may only offer online voices.
+
+  If no Japanese voice exists, Settings says so and the rest of the app still works. Some online voices need a connection even when the app itself is offline.
+- **Sound:** nothing plays until your first tap or click. Sound effects and the optional background music are synthesised live with the Web Audio API, so there are no audio files to download.
+
+## How learning works
+
+- **Curriculum:**
+  - Chapter 1: the 46 basic hiragana, in lessons of about five following the chart rows.
+  - Chapter 2: dakuten and handakuten.
+  - Chapter 3: yōon (きゃ, しゅ …).
+  - Chapter 4: pronunciation rules (small っ, long vowels, particles は/へ/を, punctuation, whispered vowels, ん before vowels).
+  - Chapter 5: beginner vocabulary and short readings.
+
+  Romanisation is modified Hepburn throughout. Every example word uses only characters already taught, and an automated test checks every romanisation against an independent converter.
+- **Lessons** introduce each character with its sound, an original memory hook, an animated stroke order, example words and a quick check. A match-the-pairs exercise follows, then a quiz. **Scoring 80% or more passes the lesson** and unlocks the next one. Writing practice is always optional and never blocks progress.
+- **Revision** uses a Leitner spaced-repetition system: six boxes reviewed after 10 minutes, 1, 3, 7, 14 and 30 days. Wrong answers move a character back. Revision sessions pick due items, weighted towards your mistakes.
+- **Romaji help** fades as your accuracy grows (or set it yourself). When hidden, it's always one tap away.
+- **Writing practice** has two modes: *trace* over a guide, or write *freehand*. Feedback compares your strokes to the model for size, position, proportions, stroke count, direction, start points and order. It's an approximate guide, not handwriting recognition.
+- **Game layer:** XP and levels, coins, 21 achievements, 7 companions, a cosmetic shop (fixed prices, no random loot boxes), map collectibles, three daily missions, and a gentle streak with freezes. Every reward is recorded once in a reward ledger, so retries and double clicks can't grant duplicates.
+
+## Architecture
+
+```
+src/
+  app/            router (code-split pages) and providers (database gate, motion prefs)
+  curriculum/     static, typed lesson content + registry (hiragana, vocabulary)
+  database/       Dexie schema + versioned migrations, repositories, backup validation
+  services/       pure engines (srs, quizEngine, progression) and app services
+                  (learning, practice, backup, speech, audio, game transactions)
+  game/           achievements, missions, rewards ledger, streaks, shop, companions, map
+  features/       pages: dashboard, learning, hiragana chart, quizzes, writing,
+                  progress, adventure, collection, settings
+  components/     shared UI (layout, companion art, celebrations, charts, dialogs)
+  hooks/          live IndexedDB queries (dexie-react-hooks), speech, async actions
+  stores/         Zustand store for transient UI state only (toasts, celebrations)
+  styles/         design tokens, global styles, animations, responsive layout
+e2e/              Playwright tests (lesson flow, persistence, backup, offline, writing, mobile)
+scripts/          build-time helpers (stroke data, fonts, icons)
+```
+
+Key decisions:
+
+- **IndexedDB is the single source of truth.** Pages read with live queries and never copy learning data into global state. Zustand holds only transient UI state.
+- **Curriculum is code.** Lessons and items are typed TypeScript modules found through a registry. A new module (for example katakana) is a new folder registered in `curriculum/registry.ts`, with the same lesson, quiz and SRS engines.
+- **Transactions everywhere progress changes.** Finishing a quiz saves the attempt, lesson progress, SRS state, rewards, missions, achievements and the activity log in one Dexie transaction (`runGameTransaction`). A failure rolls everything back.
+- **Idempotent rewards.** Every grant has a stable key in the `rewardLedger` table (for example `lesson:h1-k`), so a reward can only be granted once.
+- **Schema migrations.** `database/migrations.ts` holds every schema version with its upgrade function. Version 2 added the activity log and backfilled it from quiz history.
+- **Engines are pure functions** (`srs.ts`, `quizEngine.ts`, `progression.ts`, `levels.ts`, `evaluateWriting.ts`), unit-tested without a browser.
+
+## Tests
+
+- `npm test`: 60 unit and component tests. They cover curriculum integrity (romanisation, examples only using taught characters, stroke data), SRS scheduling, quiz generation (no ambiguous answers such as じ/ぢ), writing evaluation, and the database. The database tests include migration, rollback on failure, idempotent rewards, the 80% rule, streaks, the shop, and backup import/export/reset. Component tests cover the quiz runner.
+- `npm run test:e2e`: 10 browser tests against the production build:
+  - completing a lesson and persistence across reloads;
+  - locked lessons;
+  - backup export → reset → import;
+  - rejection of invalid backups;
+  - offline reload;
+  - canvas drawing;
+  - the phone layout.
+
+## Credits
+
+See [ASSET_CREDITS.md](ASSET_CREDITS.md). In short:
+- Stroke data comes from KanjiVG (CC BY-SA 3.0).
+- The fonts are Noto Sans JP and Klee One (SIL Open Font License), bundled locally.
+- All companions, scenery, sound effects and music are original to this project.

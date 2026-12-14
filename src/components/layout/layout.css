@@ -1,0 +1,201 @@
+/* ── Rail (desktop) ───────────────────────────────────────────────────── */
+.app-rail {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-4) 0;
+  background: var(--sumi);
+  color: #d9d0c3;
+  overflow-y: auto;
+  z-index: 50;
+}
+.rail-logo {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--shu);
+  color: #fff;
+  font-size: 2rem;
+  text-decoration: none;
+  box-shadow: 0 3px 0 var(--shu-deep);
+}
+.app-rail ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  width: 100%;
+}
+.rail-item {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: var(--s-2) var(--s-1);
+  margin: 0 var(--s-2);
+  border-radius: 12px;
+  text-decoration: none;
+  color: inherit;
+  transition: background var(--dur-fast), color var(--dur-fast);
+}
+.rail-item:hover {
+  background: rgb(255 255 255 / 0.07);
+  color: #fff;
+}
+.rail-item.active {
+  background: var(--paper);
+  color: var(--sumi);
+}
+.rail-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.rail-ja {
+  font-size: 0.66rem;
+  opacity: 0.65;
+  line-height: 1;
+}
+.rail-item.active .rail-ja {
+  color: var(--shu);
+  opacity: 1;
+}
+
+/* ── Top bar ──────────────────────────────────────────────────────────── */
+.app-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: 0 var(--s-5);
+  background: rgb(246 240 226 / 0.9);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-title {
+  font-size: var(--step-1);
+  color: var(--shu);
+  font-weight: 600;
+}
+.topbar-stats {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.topbar-level {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.topbar-xp {
+  width: 120px;
+}
+.level-badge {
+  padding: 2px 8px;
+  border-radius: var(--r-chip);
+  background: var(--sumi);
+  color: var(--paper);
+  font-size: var(--step--1);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ── Bottom nav (mobile) ──────────────────────────────────────────────── */
+.bottom-nav {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 60;
+  height: calc(var(--bottomnav-height) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--sumi);
+  justify-content: space-around;
+  align-items: stretch;
+}
+.bottom-nav-item {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  border: 0;
+  background: transparent;
+  color: #cfc5b7;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.bottom-nav-item.active {
+  color: #fff;
+}
+.bottom-nav-item.active svg {
+  color: var(--sakura);
+}
+
+.more-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--s-3);
+}
+.more-item {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: var(--s-4) var(--s-2);
+  border-radius: var(--r-card);
+  background: var(--washi);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.loading {
+  display: grid;
+  place-items: center;
+  gap: var(--s-2);
+  min-height: 50vh;
+  color: var(--text-soft);
+}
+.loading-mark {
+  font-size: 3.5rem;
+  color: var(--shu);
+  animation: float-idle 1.6s ease-in-out infinite;
+}
+
+.romaji-reveal {
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+  border-radius: var(--r-chip);
+  padding: 0 8px;
+  font-size: var(--step--1);
+  color: var(--text-faint);
+  min-height: 26px;
+}
+
+@media (max-width: 760px) {
+  /* Must live here (after the base .app-rail rule) so the cascade hides the rail on phones. */
+  .app-rail {
+    display: none;
+  }
+  .app-topbar {
+    padding: 0 var(--s-4);
+  }
+  .topbar-xp {
+    width: 64px;
+  }
+  .topbar-title {
+    font-size: var(--step-0);
+  }
+}
+@media (max-width: 380px) {
+  .topbar-xp {
+    display: none;
+  }
+}

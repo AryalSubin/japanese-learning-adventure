@@ -1,0 +1,105 @@
+/*
+ * Design tokens.
+ * Palette: washi cream, sumi charcoal, shu red, matcha green, sakura pink and
+ * restrained kin gold for rewards. Radii follow hierarchy: chips < controls <
+ * cards < hero panels.
+ */
+:root {
+  /* Colour */
+  --washi: #f6f0e2;
+  --washi-deep: #ece3cf;
+  --paper: #fffcf5;
+  --sumi: #2a2622;
+  --sumi-soft: #574f47;
+  --sumi-faint: #857b70;
+  --line: rgb(42 38 34 / 0.12);
+  --line-strong: rgb(42 38 34 / 0.24);
+
+  --shu: #c3352b;
+  --shu-deep: #9b2820;
+  --shu-soft: #f6d9d3;
+  --matcha: #56743a;
+  --matcha-deep: #3f5729;
+  --matcha-soft: #e1e9d2;
+  --sakura: #edb6c4;
+  --sakura-soft: #f9e5ea;
+  --kin: #c49a2c;
+  --kin-deep: #8f6f17;
+  --kin-soft: #f4e8c4;
+  --ai: #2f4a6d; /* indigo, used sparingly for night/water */
+
+  --surface: var(--paper);
+  --surface-sunk: var(--washi-deep);
+  --text: var(--sumi);
+  --text-soft: var(--sumi-soft);
+  --text-faint: var(--sumi-faint);
+  --focus: #1f6fb2;
+
+  --correct: var(--matcha);
+  --correct-soft: var(--matcha-soft);
+  --wrong: var(--shu);
+  --wrong-soft: var(--shu-soft);
+
+  /* Type */
+  --font-ui: 'Noto Sans JP', 'Yu Gothic UI', 'Yu Gothic', 'YuGothic', 'Meiryo', 'Hiragino Sans', system-ui, sans-serif;
+  --font-kana: 'Klee One', 'UD Digi Kyokasho N-R', 'Yu Kyokasho', 'Noto Sans JP', 'Yu Gothic', 'Meiryo', sans-serif;
+
+  /* Major-third scale on a 16px base */
+  --step--1: 0.8rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.5625rem;
+  --step-3: 1.953rem;
+  --step-4: 2.441rem;
+  --step-5: 3.052rem;
+  --kana-hero: clamp(6rem, 18vw, 10rem);
+  --kana-lg: clamp(3.5rem, 10vw, 5.5rem);
+
+  /* Space */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4rem;
+
+  /* Radius by hierarchy */
+  --r-chip: 6px;
+  --r-control: 10px;
+  --r-card: 16px;
+  --r-panel: 28px;
+  --r-pill: 999px;
+
+  /* Elevation */
+  --shadow-1: 0 1px 0 rgb(42 38 34 / 0.05), 0 2px 8px -2px rgb(42 38 34 / 0.08);
+  --shadow-2: 0 2px 0 rgb(42 38 34 / 0.04), 0 10px 24px -10px rgb(42 38 34 / 0.25);
+  --shadow-ink: 0 18px 40px -18px rgb(42 38 34 / 0.45);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 140ms;
+  --dur: 240ms;
+  --dur-slow: 480ms;
+
+  /* Layout */
+  --rail-width: 92px;
+  --topbar-height: 64px;
+  --bottomnav-height: 68px;
+  --content-max: 1120px;
+
+  color-scheme: light;
+}
+
+/* Animation intensity set in Settings (data attribute on <html>). */
+:root[data-animation='reduced'] {
+  --dur: 120ms;
+  --dur-slow: 200ms;
+}
+:root[data-animation='minimal'] {
+  --dur-fast: 0ms;
+  --dur: 0ms;
+  --dur-slow: 0ms;
+}

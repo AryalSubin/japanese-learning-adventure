@@ -1,0 +1,143 @@
+/* Decorative CSS animations. Interactive and component animations use Motion
+   presets in src/components/shared/motionPresets.ts. All of these stop under
+   prefers-reduced-motion or the "minimal" animation setting (see global.css). */
+
+@keyframes float-idle {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes petal-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(var(--drift, 60px), 110vh, 0) rotate(var(--spin, 540deg));
+    opacity: 0;
+  }
+}
+
+@keyframes cloud-drift {
+  from {
+    transform: translateX(-30%);
+  }
+  to {
+    transform: translateX(130%);
+  }
+}
+
+@keyframes water-flow {
+  to {
+    stroke-dashoffset: -60;
+  }
+}
+
+@keyframes lantern-glow {
+  0%,
+  100% {
+    opacity: 0.85;
+    filter: drop-shadow(0 0 4px rgb(255 190 90 / 0.6));
+  }
+  45% {
+    opacity: 1;
+    filter: drop-shadow(0 0 10px rgb(255 190 90 / 0.9));
+  }
+  60% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-1.5deg);
+  }
+  50% {
+    transform: rotate(1.5deg);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgb(195 53 43 / 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgb(195 53 43 / 0);
+  }
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+@keyframes stamp {
+  0% {
+    transform: scale(2.2) rotate(-18deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(0.92) rotate(-8deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(-8deg);
+    opacity: 1;
+  }
+}
+
+.anim-float {
+  animation: float-idle 3.6s ease-in-out infinite;
+}
+.anim-sway {
+  transform-origin: 50% 100%;
+  animation: sway 5s ease-in-out infinite;
+}
+.anim-lantern {
+  animation: lantern-glow 3.2s ease-in-out infinite;
+}
+.anim-shake {
+  animation: shake 360ms ease-in-out;
+}
+.anim-pulse {
+  animation: pulse-ring 1.6s ease-out infinite;
+}

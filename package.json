@@ -1,0 +1,47 @@
+{
+  "name": "japanese-learning-adventure",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Offline-first Japanese learning adventure: Hiragana, vocabulary, writing practice and RPG-style progression. Frontend only.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.app.json --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "npm run build && playwright test",
+    "generate:strokes": "node scripts/generate-stroke-data.mjs",
+    "generate:icons": "node scripts/generate-icons.mjs",
+    "copy:fonts": "node scripts/copy-fonts.mjs"
+  },
+  "dependencies": {
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
+    "motion": "^15.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.4",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@fontsource/klee-one": "^5.3.2",
+    "@fontsource/noto-sans-jp": "^5.3.2",
+    "@playwright/test": "^1.66.0",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^31.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
+    "workbox-window": "^7.4.1"
+  }
+}

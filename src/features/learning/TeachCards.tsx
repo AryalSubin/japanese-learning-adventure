@@ -1,0 +1,272 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router';
+import { motion } from 'motion/react';
+import type { KanaItem, LearningItem, RuleSection, WordItem, ExampleWord } from '../../types/curriculum';
+import { getItem, getKanaByChar } from '../../curriculum/registry';
+import { hasStrokeTemplates } from '../writing/recognition/templates';
+import { StrokeOrderAnimation } from '../writing/StrokeOrderAnimation';
+import { SpeakButton } from '../../components/shared/Bits';
+import { characterReveal } from '../../components/shared/motionPresets';
+import { useSpeak } from '../../hooks/useSpeech';
+import { useSettings } from '../../hooks/useLiveData';
+import { audioService } from '../../services/audioService';
+import { shuffle } from '../../utils/random';
+import './learning.css';
+
+const GROUP_LABEL: Record<KanaItem['group'], string> = {
+  basic: 'Basic hiragana',
+  dakuten: 'Voiced (dakuten ゛)',
+  handakuten: 'Half-voiced (handakuten ゜)',
+  yoon: 'Combination (yōon)',
+  small: 'Small character',
+};
+
+/** Speaks once when a teaching card appears, if the learner enabled auto-pronounce. */
+function useAutoPronounce(text: string) {
+  const settings = useSettings();
+  const speak = useSpeak();
+  useEffect(() => {
+    if (!settings.autoPronounce || !text) return;
+    const t = setTimeout(() => void speak(text), 450);
+    return () => clearTimeout(t);
+  }, [text, settings.autoPronounce, speak]);
+}
+
+export function ExampleList({ examples }: { examples: readonly ExampleWord[] }) {
+  if (examples.length === 0) return null;
+  return (
+    <ul className="example-list">
+      {examples.map((ex) => (
+        <li key={ex.kana + ex.romaji}>
+          <span className="kana example-kana" lang="ja">
+            {ex.kana}
+          </span>
+          <span className="example-text">
+            <span className="romaji">{ex.romaji}</span>
+            <span className="text-soft">{ex.meaning}</span>
+            {ex.note && <span className="small text-faint">{ex.note}</span>}
+          </span>
+          <SpeakButton text={ex.kana} size="sm" label={`Play ${ex.romaji}`} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A character introduction: reveal, sound, mnemonic, stroke order and examples. */
+export function KanaCard({ item, previous }: { item: KanaItem; previous: readonly KanaItem[] }) {
+  useAutoPronounce(item.speech ?? item.kana);
+  const [showStrokes, setShowStrokes] = useState(false);
+  const base = item.baseId ? getItem(item.baseId) : undefined;
+  const confusables = (item.confusables ?? []).map((id) => getItem(id)).filter((i): i is LearningItem => Boolean(i));
+  const canAnimate = hasStrokeTemplates(item.kana);
+
+  return (
+    <article className="teach-card" aria-labelledby={`teach-${item.id}`}>
+      <div className="teach-visual">
+        <motion.div className="teach-square grid-square" variants={characterReveal} initial="initial" animate="animate" key={item.id}>
+          {showStrokes && canAnimate ? (
+            <StrokeOrderAnimation character={item.kana} size={240} />
+          ) : (
+            <span className="kana-hero" lang="ja" id={`teach-${item.id}`}>
+              {item.kana}
+            </span>
+          )}
+        </motion.div>
+        <div className="row" style={{ justifyContent: 'center' }}>
+          <SpeakButton text={item.speech ?? item.kana} />
+          {canAnimate && (
+            <button type="button" className="btn btn-ghost btn-sm" aria-pressed={showStrokes} onClick={() => setShowStrokes((s) => !s)}>
+              {showStrokes ? 'Show character' : 'Stroke order'}
+            </button>
+          )}
+          {canAnimate && (
+            <Link className="btn btn-ghost btn-sm" to={`/writing/${encodeURIComponent(item.kana)}`} target="_blank" rel="noreferrer">
+              Try writing
+            </Link>
+          )}
+        </div>
+      </div>
+
+      <div className="teach-body">
+        <div className="teach-reading">
+          <span className="teach-romaji">{item.romaji}</span>
+          <span className="chip">{GROUP_LABEL[item.group]}</span>
+        </div>
+        <p>{item.pronunciation}</p>
+
+        {base && (
+          <p className="notice info small">
+            Built from <strong className="kana" lang="ja">{base.kana}</strong> ({base.romaji}) with a{' '}
+            {item.group === 'handakuten' ? 'small circle (handakuten)' : item.group === 'dakuten' ? 'pair of marks (dakuten)' : 'small や, ゆ or よ'}.
+          </p>
+        )}
+
+        {item.mnemonic && (
+          <div className="mnemonic">
+            <span className="mnemonic-emoji" aria-hidden="true">
+              {item.mnemonic.emoji}
+            </span>
+            <div className="stack" style={{ gap: 4 }}>
+              <strong>Memory hook</strong>
+              <p>{item.mnemonic.story}</p>
+              <p className="small text-soft">Shape: {item.mnemonic.shape}</p>
+            </div>
+          </div>
+        )}
+
+        {item.examples.length > 0 && (
+          <div className="stack" style={{ gap: 'var(--s-2)' }}>
+            <strong>Examples</strong>
+            <ExampleList examples={item.examples} />
+          </div>
+        )}
+
+        {confusables.length > 0 && (
+          <p className="small text-soft">
+            Don't mix it up with{' '}
+            {confusables.map((c, i) => (
+              <span key={c.id}>
+                {i > 0 && ', '}
+                <span className="kana" lang="ja" style={{ fontSize: '1.2em' }}>
+                  {c.kana}
+                </span>{' '}
+                ({c.romaji})
+              </span>
+            ))}
+            .
+          </p>
+        )}
+
+        {previous.length > 0 && <QuickCheck target={item} others={previous} />}
+      </div>
+    </article>
+  );
+}
+
+/** A one-question recognition check among the characters seen so far. Not scored. */
+function QuickCheck({ target, others }: { target: KanaItem; others: readonly KanaItem[] }) {
+  const options = useMemo(() => {
+    const pool = others.filter((o) => o.romaji !== target.romaji);
+    return shuffle([target, ...shuffle(pool).slice(0, 3)]);
+  }, [target, others]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const correct = picked === target.id;
+  return (
+    <div className="quick-check sunk" role="group" aria-label="Quick check">
+      <p>
+        <strong>Quick check:</strong> which one is <span className="romaji">{target.romaji}</span>?
+      </p>
+      <div className="row">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            className={`quick-option kana ${picked === o.id ? (o.id === target.id ? 'is-correct' : 'is-wrong') : ''}`}
+            lang="ja"
+            disabled={correct}
+            onClick={() => {
+              audioService.play(o.id === target.id ? 'correct' : 'incorrect');
+              setPicked(o.id);
+            }}
+            aria-label={o.kana}
+          >
+            {o.kana}
+          </button>
+        ))}
+      </div>
+      <p className="small" aria-live="polite">
+        {picked === null ? '' : correct ? 'Correct!' : `That one is ${getItem(picked)?.romaji}. Try again.`}
+      </p>
+    </div>
+  );
+}
+
+/** Vocabulary / reading card. */
+export function WordCard({ item }: { item: WordItem }) {
+  useAutoPronounce(item.speech ?? item.kana);
+  return (
+    <article className="teach-card word" aria-label={`${item.romaji}: ${item.meaning}`}>
+      <div className="teach-visual">
+        <motion.div className="teach-square word-square" variants={characterReveal} initial="initial" animate="animate" key={item.id}>
+          <span className="kana word-hero" lang="ja">
+            {item.kana}
+          </span>
+        </motion.div>
+        <div className="row" style={{ justifyContent: 'center' }}>
+          <SpeakButton text={item.speech ?? item.kana} />
+        </div>
+      </div>
+      <div className="teach-body">
+        <div className="teach-reading">
+          <span className="teach-romaji">{item.romaji}</span>
+        </div>
+        <p className="teach-meaning">{item.meaning}</p>
+        {item.note && <p className="notice info small">{item.note}</p>}
+        <CharacterBreakdown text={item.kana} />
+      </div>
+    </article>
+  );
+}
+
+/** Shows the characters that make up a word, so reading links back to the chart. */
+function CharacterBreakdown({ text }: { text: string }) {
+  const parts: { kana: string; romaji?: string }[] = [];
+  const chars = [...text];
+  for (let i = 0; i < chars.length; i++) {
+    const pair = chars[i]! + (chars[i + 1] ?? '');
+    const yoon = /[ゃゅょ]/.test(chars[i + 1] ?? '') ? getKanaRomaji(pair) : undefined;
+    if (yoon) {
+      parts.push({ kana: pair, romaji: yoon });
+      i++;
+      continue;
+    }
+    const ch = chars[i]!;
+    if (/\s/.test(ch)) continue;
+    parts.push({ kana: ch, ...(getKanaRomaji(ch) ? { romaji: getKanaRomaji(ch)! } : {}) });
+  }
+  return (
+    <div className="breakdown" aria-label="Characters in this word">
+      {parts.map((p, i) => (
+        <span key={i} className="breakdown-cell">
+          <span className="kana" lang="ja">
+            {p.kana}
+          </span>
+          <span className="small text-soft">{p.romaji ?? (p.kana === 'っ' ? 'pause' : p.kana === 'ー' ? 'long' : '')}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function getKanaRomaji(kana: string): string | undefined {
+  const item = getKanaByChar(kana);
+  if (!item) return undefined;
+  if (item.id === 'hira-wo') return 'o';
+  return item.romaji;
+}
+
+export function RuleCard({ rule }: { rule: RuleSection }) {
+  return (
+    <article className="teach-card rule">
+      <div className="teach-body" style={{ gridColumn: '1 / -1' }}>
+        <h2 className="rule-heading">{rule.heading}</h2>
+        <p className="rule-body">{rule.body}</p>
+        <ExampleList examples={rule.examples} />
+      </div>
+    </article>
+  );
+}
+
+/** Overview of all words in a rule lesson before its quiz. */
+export function WordListCard({ items }: { items: readonly WordItem[] }) {
+  return (
+    <article className="teach-card rule">
+      <div className="teach-body" style={{ gridColumn: '1 / -1' }}>
+        <h2 className="rule-heading">Words to practise</h2>
+        <p className="text-soft">Listen to each word. The quiz asks you to read them.</p>
+        <ExampleList examples={items.map((w) => ({ kana: w.kana, romaji: w.romaji, meaning: w.meaning, ...(w.note ? { note: w.note } : {}) }))} />
+      </div>
+    </article>
+  );
+}

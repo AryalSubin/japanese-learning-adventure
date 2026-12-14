@@ -1,0 +1,99 @@
+import type { Chapter, CurriculumModule, KanaItem, Lesson, LearningItem, WordItem } from '../types/curriculum';
+import { hiraganaModule } from './hiragana';
+import { vocabularyModule } from './vocabulary/beginner';
+
+/**
+ * Central lookup over all curriculum modules. Engines (quiz, revision,
+ * progression, adventure) depend on this registry, never on a specific
+ * module, so new modules (katakana, kanji…) only need to be added here.
+ */
+export const MODULES: readonly CurriculumModule[] = [hiraganaModule, vocabularyModule];
+
+const itemMap = new Map<string, LearningItem>();
+const lessonMap = new Map<string, Lesson>();
+const chapterMap = new Map<string, Chapter>();
+const lessonModule = new Map<string, CurriculumModule>();
+
+for (const mod of MODULES) {
+  for (const item of mod.items) {
+    if (itemMap.has(item.id)) throw new Error(`Duplicate curriculum item id: ${item.id}`);
+    itemMap.set(item.id, item);
+  }
+  for (const lesson of mod.lessons) {
+    if (lessonMap.has(lesson.id)) throw new Error(`Duplicate lesson id: ${lesson.id}`);
+    lessonMap.set(lesson.id, lesson);
+    lessonModule.set(lesson.id, mod);
+  }
+  for (const chapter of mod.chapters) chapterMap.set(chapter.id, chapter);
+}
+
+/** Chapters in adventure order across all modules. */
+export const CHAPTERS: readonly Chapter[] = [...chapterMap.values()].sort((a, b) => a.order - b.order);
+
+/** Every lesson in course order (chapter order, then lesson order). */
+export const LESSONS_IN_ORDER: readonly Lesson[] = CHAPTERS.flatMap((c) =>
+  c.lessonIds.map((id) => {
+    const lesson = lessonMap.get(id);
+    if (!lesson) throw new Error(`Chapter ${c.id} references missing lesson ${id}`);
+    return lesson;
+  }),
+);
+
+export const ALL_ITEMS: readonly LearningItem[] = [...itemMap.values()];
+export const KANA_ITEMS: readonly KanaItem[] = ALL_ITEMS.filter((i): i is KanaItem => i.kind === 'kana');
+export const WORD_ITEMS: readonly WordItem[] = ALL_ITEMS.filter((i): i is WordItem => i.kind === 'word');
+export const BASIC_KANA_IDS: ReadonlySet<string> = new Set(
+  KANA_ITEMS.filter((k) => k.group === 'basic').map((k) => k.id),
+);
+
+export function getItem(id: string): LearningItem | undefined {
+  return itemMap.get(id);
+}
+
+export function requireItem(id: string): LearningItem {
+  const item = itemMap.get(id);
+  if (!item) throw new Error(`Unknown curriculum item: ${id}`);
+  return item;
+}
+
+export function getLesson(id: string): Lesson | undefined {
+  return lessonMap.get(id);
+}
+
+export function getChapter(id: string): Chapter | undefined {
+  return chapterMap.get(id);
+}
+
+export function getModuleForLesson(lessonId: string): CurriculumModule | undefined {
+  return lessonModule.get(lessonId);
+}
+
+export function getModule(id: string): CurriculumModule | undefined {
+  return MODULES.find((m) => m.id === id);
+}
+
+export function lessonItems(lesson: Lesson): LearningItem[] {
+  return lesson.itemIds.map(requireItem);
+}
+
+/** Lesson in which an item is first taught (not review lessons). */
+const firstLessonForItem = new Map<string, Lesson>();
+for (const lesson of LESSONS_IN_ORDER) {
+  if (lesson.type === 'review') continue;
+  for (const id of lesson.itemIds) if (!firstLessonForItem.has(id)) firstLessonForItem.set(id, lesson);
+}
+
+export function lessonTeachingItem(itemId: string): Lesson | undefined {
+  return firstLessonForItem.get(itemId);
+}
+
+/** Index of a lesson in course order, or -1. */
+export function lessonOrderIndex(lessonId: string): number {
+  return LESSONS_IN_ORDER.findIndex((l) => l.id === lessonId);
+}
+
+/** Looks up a kana item by its character, e.g. "か". */
+const kanaByChar = new Map(KANA_ITEMS.map((k) => [k.kana, k]));
+export function getKanaByChar(ch: string): KanaItem | undefined {
+  return kanaByChar.get(ch);
+}

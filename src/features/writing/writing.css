@@ -1,0 +1,159 @@
+.stroke-anim {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+}
+.stroke-anim svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.writing-layout {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: var(--s-5);
+  align-items: start;
+}
+.writing-picker {
+  display: grid;
+  gap: var(--s-3);
+  position: sticky;
+  top: var(--s-4);
+  padding: var(--s-4);
+}
+.picker-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  max-height: 52vh;
+  overflow: auto;
+}
+.picker-cell {
+  position: relative;
+  aspect-ratio: 1;
+  font-size: 1.35rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--sumi-faint);
+}
+.picker-cell.learned {
+  color: var(--sumi);
+}
+.picker-cell.is-current {
+  background: var(--sumi);
+  color: var(--paper);
+  border-color: var(--sumi);
+}
+.picker-best {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  font-family: var(--font-ui);
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: var(--matcha);
+}
+.picker-cell.is-current .picker-best {
+  color: var(--kin-soft);
+}
+
+.writing-main {
+  display: grid;
+  gap: var(--s-4);
+}
+.writing-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+}
+.writing-char {
+  font-size: var(--step-5);
+  line-height: 1;
+}
+.writing-body {
+  display: grid;
+  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+  gap: var(--s-5);
+  align-items: start;
+}
+.writing-canvas-col {
+  display: grid;
+  gap: var(--s-3);
+}
+.canvas-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  /* Dashed quarter guides, like practice paper. */
+  background:
+    repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 12px) center / 100% 1px no-repeat,
+    repeating-linear-gradient(0deg, var(--line) 0 6px, transparent 6px 12px) center / 1px 100% no-repeat,
+    var(--paper);
+}
+.template-overlay,
+.draw-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.draw-canvas {
+  touch-action: none;
+  cursor: crosshair;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.writing-actions {
+  display: flex;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+.writing-actions .btn-primary {
+  margin-left: auto;
+}
+.writing-side {
+  display: grid;
+  gap: var(--s-3);
+}
+.stars {
+  display: inline-flex;
+  gap: 2px;
+}
+.stars .star {
+  color: var(--line-strong);
+}
+.stars .star.on {
+  color: var(--kin);
+  fill: var(--kin);
+}
+.issue-list {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: var(--s-2);
+}
+
+@media (max-width: 1000px) {
+  .writing-body {
+    grid-template-columns: 1fr;
+  }
+  .writing-canvas-col {
+    max-width: 480px;
+  }
+}
+@media (max-width: 760px) {
+  .writing-layout {
+    grid-template-columns: 1fr;
+  }
+  .writing-picker {
+    position: static;
+  }
+  .picker-grid {
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    max-height: 180px;
+  }
+}
