@@ -70,7 +70,7 @@ Progress is stored per origin, and every Pages project site of one account share
 
   *Reset progress* also saves a recovery point first. The last 10 recovery points can be restored from Settings.
 - **Offline:** after the first visit, the whole app (code, fonts, icons, curriculum, stroke data) is cached by the service worker and works without a connection. When a new version is deployed, the app offers to reload.
-- **Installation:** in Chrome/Edge use *Install app*. On iOS Safari use *Share → Add to Home Screen*.
+- **Installation:** when the app opens, a card offers to install it (also in Settings → Install the app). In Chrome and Edge (desktop and Android) it opens the browser's install dialog. On iPhone and iPad, browsers can't show an install dialog, so the card explains *Share → Add to Home Screen*. On iPhone and iPad the home-screen app has **its own storage, separate from the browser**: move progress with Export/Import. Desktop Firefox can't install web apps, so no card appears there.
 - **Pronunciation:** uses the Web Speech API with a Japanese (`ja-JP`) voice installed on your device. Availability varies:
   - Windows and macOS include Japanese voices (on Windows you may need to add the Japanese speech pack in *Settings → Time & language → Speech*).
   - Android uses Google TTS.

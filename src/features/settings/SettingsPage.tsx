@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useSettingsLoaded } from '../../hooks/useLiveData';
 import { useSpeechStatus, useSpeak } from '../../hooks/useSpeech';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
+import { promptInstall, useInstallState } from '../../services/installService';
 import { useUiStore } from '../../stores/uiStore';
 import { settingsRepository } from '../../database/repositories/gameRepository';
 import { getActiveProfileId, requestPersistentStorage } from '../../database/init';
@@ -214,6 +215,7 @@ export default function SettingsPage() {
       </Section>
 
       <DataSection onToast={toast} />
+      <InstallSection />
       <StorageSection />
 
       <Section title="About">
@@ -375,6 +377,48 @@ function DataSection({ onToast }: { onToast: (m: string, o?: { tone?: 'default' 
         {pending?.kind === 'reset' && <p>All learning progress, coins, companions and items will be erased. Your settings are reset too. A recovery point is saved first, so you can undo this.</p>}
         {pending?.kind === 'restore' && <p>Your progress will be replaced with the recovery point from {pending.label}. Your current progress is saved as a new recovery point first.</p>}
       </Dialog>
+    </Section>
+  );
+}
+
+function InstallSection() {
+  const install = useInstallState();
+  const toast = useUiStore((s) => s.toast);
+  return (
+    <Section title="Install the app" description="An installed app opens from your home screen or desktop, works offline, and its data is less likely to be cleared by the browser.">
+      {install.kind === 'installed' && <p className="small">You're using the installed app.</p>}
+      {install.kind === 'prompt' && (
+        <div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={async () => {
+              const outcome = await promptInstall();
+              if (outcome === 'accepted') toast('Installing Kana Quest. Open it from your home screen or app list.');
+            }}
+          >
+            Install Kana Quest
+          </button>
+        </div>
+      )}
+      {install.kind === 'ios' && (
+        <>
+          <p className="small">
+            {install.safari ? 'In Safari, tap ' : "Open this browser's "}
+            <strong>Share</strong>
+            {install.safari ? ', then ' : ' menu, then choose '}
+            <strong>Add to Home Screen</strong>.
+          </p>
+          <p className="small text-soft">
+            On iPhone and iPad the home screen app keeps its own progress, separate from the browser. To carry progress over, export a backup above and import it in the app.
+          </p>
+        </>
+      )}
+      {install.kind === 'unavailable' && (
+        <p className="small text-soft">
+          This browser isn't offering to install right now. Chrome and Edge (desktop and Android) and Safari on iPhone and iPad can install it. If it's already installed, open it from your apps instead.
+        </p>
+      )}
     </Section>
   );
 }

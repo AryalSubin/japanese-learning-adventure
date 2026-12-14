@@ -7,6 +7,8 @@ import './styles/animations.css';
 import './styles/components.css';
 import './styles/responsive.css';
 import App from './App';
+// Listen for the browser's install event before React renders (it can fire early).
+import './services/installService';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element missing');

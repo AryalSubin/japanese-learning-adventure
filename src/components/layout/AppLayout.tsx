@@ -11,6 +11,7 @@ import { useGameState, useLevel, useSettingsLoaded } from '../../hooks/useLiveDa
 import { useUiStore } from '../../stores/uiStore';
 import { audioService, moodForPath } from '../../services/audioService';
 import { pageTransition } from '../shared/motionPresets';
+import { InstallCard } from './InstallCard';
 import './layout.css';
 
 interface NavItem {
@@ -89,6 +90,7 @@ export function AppLayout() {
       </Dialog>
       <CelebrationLayer />
       <ToastLayer />
+      <InstallCard />
       <UpdatePrompt />
     </div>
   );

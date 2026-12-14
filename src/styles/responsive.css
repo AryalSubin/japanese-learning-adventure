@@ -45,6 +45,14 @@
   .app-rail {
     display: none;
   }
+  /* Bottom of the screen belongs to the nav (and the install card): toasts drop in from the top. */
+  .toast-stack {
+    top: calc(var(--topbar-height) + var(--s-2) + env(safe-area-inset-top));
+    bottom: auto;
+    left: var(--s-3);
+    right: var(--s-3);
+    max-width: none;
+  }
   .bottom-nav {
     display: flex;
   }
