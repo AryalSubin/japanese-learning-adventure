@@ -6,7 +6,13 @@ export type QuestionType =
   /** Show a Japanese word, choose its meaning. */
   | 'word-to-meaning'
   /** Show a Japanese word or phrase, choose how it is read. */
-  | 'reading';
+  | 'reading'
+  /** Show an English meaning, choose the Japanese word. */
+  | 'meaning-to-word'
+  /** Loanword decoder: read a hiragana loanword and pick the English word (no romaji help). */
+  | 'decode'
+  /** Hear a word, choose how it is written. */
+  | 'listen';
 
 export type PracticeMode =
   | 'recognition'
@@ -17,7 +23,11 @@ export type PracticeMode =
   | 'vocabulary'
   | 'reading'
   | 'speed'
-  | 'perfect';
+  | 'perfect'
+  | 'today'
+  | 'garden'
+  | 'loanword'
+  | 'listen';
 
 export type QuizKind = 'lesson' | PracticeMode;
 
@@ -40,6 +50,10 @@ export interface QuizQuestion {
   hint?: string;
   choices: QuizChoice[];
   correctIndex: number;
+  /** A second-chance question about the same item, asked later if this one is missed. */
+  retry?: QuizQuestion;
+  /** True for a second-chance question appended after a mistake. */
+  isRetry?: boolean;
 }
 
 export interface AnswerRecord {

@@ -12,7 +12,7 @@ import { Icon } from '../../components/shared/Icon';
 import { Loading } from '../../components/shared/Bits';
 import './quiz.css';
 
-const MODES: readonly PracticeMode[] = ['recognition', 'reverse', 'mixed', 'mistakes', 'revision', 'vocabulary', 'reading', 'speed', 'perfect'];
+const MODES: readonly PracticeMode[] = ['recognition', 'reverse', 'mixed', 'mistakes', 'revision', 'vocabulary', 'reading', 'speed', 'perfect', 'today', 'garden', 'loanword', 'listen'];
 
 export default function PracticeSessionPage() {
   const { mode: rawMode = '' } = useParams();

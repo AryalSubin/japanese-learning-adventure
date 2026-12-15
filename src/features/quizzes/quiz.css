@@ -240,3 +240,20 @@
   gap: var(--s-2);
   flex-wrap: wrap;
 }
+
+.quiz-retry {
+  align-self: center;
+  margin: 0 0 var(--s-2);
+}
+.quiz-listen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 7rem;
+  justify-content: center;
+}
+.quiz-listen .speak-btn {
+  width: 96px;
+  height: 96px;
+}

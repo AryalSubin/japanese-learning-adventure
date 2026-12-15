@@ -357,3 +357,38 @@ a.lesson-row:hover {
   padding: var(--s-3) 0 calc(var(--s-3) + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, transparent, var(--washi) 35%);
 }
+
+.read-words {
+  list-style: none;
+  margin: var(--s-4) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: var(--s-3);
+}
+.read-word {
+  width: 100%;
+  min-height: 84px;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.15));
+  border-radius: var(--r-control);
+  background: var(--paper);
+  text-align: left;
+  cursor: pointer;
+}
+.read-word:hover {
+  border-color: var(--sumi);
+}
+.read-word-kana {
+  font-size: var(--step-3);
+  line-height: 1.1;
+}
+.read-word-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}

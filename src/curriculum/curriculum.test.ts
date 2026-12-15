@@ -47,6 +47,11 @@ function romanizeCandidates(kana: string): string[] {
       geminate = true;
       continue;
     }
+    if (ch === 'ー') {
+      // The bar repeats the previous vowel: けーき = kēki.
+      results = results.map((r) => (r.endsWith('i') ? r.slice(0, -1) + 'ī' : r + r.slice(-1)));
+      continue;
+    }
     let options: string[];
     const next = chars[i + 1];
     if (next && SMALL_Y[next]) {

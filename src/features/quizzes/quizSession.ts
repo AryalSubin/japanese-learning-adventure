@@ -16,7 +16,8 @@ export interface QuizSessionState {
 }
 
 export type QuizAction =
-  | { type: 'answer'; choice: number; now: number }
+  /** `requeue`: append the question's second-chance version when the answer is wrong. */
+  | { type: 'answer'; choice: number; now: number; requeue?: boolean }
   | { type: 'next'; now: number }
   | { type: 'show-hint' }
   | { type: 'finish' };
@@ -50,7 +51,10 @@ export function quizReducer(state: QuizSessionState, action: QuizAction): QuizSe
         responseMs: Math.min(MAX_COUNTED_RESPONSE_MS, Math.max(0, action.now - state.questionStartedAt)),
         usedHint: state.hintShown,
       };
-      return { ...state, answers: [...state.answers, answer], selected: action.choice, phase: 'feedback' };
+      const queued = state.questions.some((x) => x.isRetry && x.itemId === q.itemId);
+      const questions =
+        !correct && action.requeue && q.retry && !q.isRetry && !queued ? [...state.questions, q.retry] : state.questions;
+      return { ...state, questions, answers: [...state.answers, answer], selected: action.choice, phase: 'feedback' };
     }
     case 'next': {
       if (state.phase !== 'feedback') return state;

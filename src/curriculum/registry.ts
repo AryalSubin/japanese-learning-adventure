@@ -97,3 +97,35 @@ const kanaByChar = new Map(KANA_ITEMS.map((k) => [k.kana, k]));
 export function getKanaByChar(ch: string): KanaItem | undefined {
   return kanaByChar.get(ch);
 }
+
+/** Splits a word into taught units, keeping combinations whole: びょういん → びょ, う, い, ん. */
+export function kanaUnits(kana: string): string[] {
+  return kana.replace(/[\s。、「」？！]/g, '').match(/.[ゃゅょ]?/gu) ?? [];
+}
+
+/**
+ * Words that become readable with a kana lesson: every word whose kana are all
+ * known after the lesson but were not all known before it. This is the "Nature
+ * Method" page: new letters on one side, words you can now read on the other.
+ */
+export function newlyReadableWords(lesson: Lesson): WordItem[] {
+  const kanaLessons = LESSONS_IN_ORDER.filter((l) => l.type === 'kana');
+  const idx = kanaLessons.findIndex((l) => l.id === lesson.id);
+  if (idx < 0) return [];
+  const charsThrough = (end: number) => {
+    const chars = new Set<string>();
+    for (const l of kanaLessons.slice(0, end)) {
+      for (const id of l.itemIds) {
+        const it = itemMap.get(id);
+        if (it?.kind === 'kana') chars.add(it.kana);
+      }
+    }
+    return chars;
+  };
+  const before = charsThrough(idx);
+  const after = charsThrough(idx + 1);
+  const readable = (w: WordItem, chars: Set<string>) => kanaUnits(w.kana).every((unit) => chars.has(unit));
+  return WORD_ITEMS.filter(
+    (w) => !w.id.startsWith('punct-') && w.category !== 'sentence' && w.category !== 'rule-practice' && readable(w, after) && !readable(w, before),
+  ).sort((a, b) => Number(b.loanword ?? false) - Number(a.loanword ?? false));
+}

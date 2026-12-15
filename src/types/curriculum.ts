@@ -75,7 +75,9 @@ export interface WordItem extends BaseItem {
    */
   readingDistractors?: readonly string[];
   /** Question types this item supports; defaults depend on the category. */
-  questionTypes?: readonly ('reading' | 'word-to-meaning')[];
+  questionTypes?: readonly ('reading' | 'word-to-meaning' | 'meaning-to-word' | 'decode' | 'listen')[];
+  /** Loanword (★ in the book): English borrowed it from Japanese or vice versa. */
+  loanword?: boolean;
 }
 
 export type LearningItem = KanaItem | WordItem;

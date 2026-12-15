@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { getChapter, getLesson, getModuleForLesson, lessonItems } from '../../curriculum/registry';
+import { getChapter, getLesson, getModuleForLesson, lessonItems, newlyReadableWords } from '../../curriculum/registry';
 import type { KanaItem, Lesson, WordItem } from '../../types/curriculum';
 import type { QuizResult } from '../../types/quiz';
 import type { RewardSummary } from '../../types/game';
@@ -13,7 +13,7 @@ import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { useUiStore } from '../../stores/uiStore';
 import { QuizRunner } from '../quizzes/QuizRunner';
 import { QuizResults } from '../quizzes/QuizResults';
-import { KanaCard, RuleCard, WordCard, WordListCard } from './TeachCards';
+import { KanaCard, ReadWordsCard, RuleCard, WordCard, WordListCard } from './TeachCards';
 import { MatchPairs } from './MatchPairs';
 import { Icon } from '../../components/shared/Icon';
 import { Loading, ProgressBar } from '../../components/shared/Bits';
@@ -33,11 +33,15 @@ function buildSteps(lesson: Lesson): Step[] {
   if (lesson.type === 'review') return [];
   if (lesson.type === 'kana') {
     const kana = items.filter((i): i is KanaItem => i.kind === 'kana');
-    return kana.map((item, index) => ({
+    const cards: Step[] = kana.map((item, index) => ({
       key: item.id,
       itemIds: [item.id],
       render: () => <KanaCard item={item} previous={kana.slice(0, index)} />,
     }));
+    // Nature Method page: the words these new kana have just made readable.
+    const readable = newlyReadableWords(lesson);
+    if (readable.length > 0) cards.push({ key: 'read-words', itemIds: [], render: () => <ReadWordsCard words={readable} /> });
+    return cards;
   }
   const words = items.filter((i): i is WordItem => i.kind === 'word');
   if (lesson.type === 'rule') {

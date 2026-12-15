@@ -34,6 +34,12 @@ export interface BuildQuizOptions {
   preferWeak?: boolean;
   now: number;
   rng?: Rng;
+  /** Items shown in recent sessions, newest first. They are down-weighted so sessions feel fresh. */
+  recentIds?: readonly string[];
+  /** Prefix for question ids, so several quizzes can be concatenated safely. */
+  idPrefix?: string;
+  /** Attach a second-chance question to every question (asked again after a mistake). */
+  retries?: boolean;
 }
 
 export function choiceCount(difficulty: Difficulty): number {
@@ -44,7 +50,13 @@ export function choiceCount(difficulty: Difficulty): number {
 export function supportedTypes(item: LearningItem): QuestionType[] {
   if (item.kind === 'kana') return ['kana-to-romaji', 'romaji-to-kana'];
   if (item.questionTypes) return [...item.questionTypes];
-  return ['word-to-meaning', 'reading'];
+  const types: QuestionType[] = ['word-to-meaning', 'reading'];
+  // Richer word practice: not for sentences, rule-practice words or punctuation.
+  if (item.category !== 'sentence' && item.category !== 'rule-practice' && !item.id.startsWith('punct-')) {
+    types.push('meaning-to-word', 'listen');
+    if (item.loanword) types.push('decode');
+  }
+  return types;
 }
 
 /** Picks the sequence of item IDs for a session. */
@@ -56,8 +68,14 @@ export function selectItems(opts: BuildQuizOptions): string[] {
   const uniqueTotal = focus.length + pool.length;
   if (uniqueTotal === 0) return [];
 
-  // No item may take more than ~a quarter of the session (but at least 2 slots).
-  const maxRepeats = Math.max(2, Math.ceil(count / Math.max(1, Math.min(uniqueTotal, 4))));
+  // Every item is used once before any is used twice (weak items may run one ahead); no item exceeds the cap
+  // (2, or more only when the pool is too small to fill the session otherwise).
+  const maxRepeats = Math.max(2, Math.ceil(count / uniqueTotal));
+  const recent = opts.recentIds ?? [];
+  const recencyFactor = (id: string) => {
+    const pos = recent.indexOf(id);
+    return pos < 0 ? 1 : 0.15 + 0.5 * (pos / recent.length);
+  };
   const used = new Map<string, number>();
   const take = (id: string) => used.set(id, (used.get(id) ?? 0) + 1);
   const picks: string[] = [];
@@ -83,22 +101,29 @@ export function selectItems(opts: BuildQuizOptions): string[] {
   const weakCap = Math.ceil(count * 0.6);
   let weakCount = picks.filter((id) => weakIds.has(id)).length;
 
-  let guard = 0;
-  while (picks.length < count && guard++ < count * 20) {
-    const fromFocus = rng() < focusShare;
-    const source = fromFocus ? focus : pool;
-    const candidates = source.filter((id) => (used.get(id) ?? 0) < maxRepeats && (weakCount < weakCap || !weakIds.has(id)));
-    if (candidates.length === 0) {
-      if (source === pool && focus.some((id) => (used.get(id) ?? 0) < maxRepeats)) continue;
-      if (source === focus && pool.some((id) => (used.get(id) ?? 0) < maxRepeats)) continue;
-      break;
-    }
+  // focusShare 1 or 0 means only that source may be asked about; the other only supplies distractors.
+  const sources = focusShare >= 1 ? [focus] : focusShare <= 0 ? [pool] : [focus, pool];
+  const usedCount = (id: string) => used.get(id) ?? 0;
+  const extra = (id: string) => (weakIds.has(id) ? 1 : 0);
+  const available = (source: readonly string[], ignoreWeakCap = false) =>
+    source.filter((id) => usedCount(id) < maxRepeats + extra(id) && (ignoreWeakCap || weakCount < weakCap || !weakIds.has(id)));
+
+  while (picks.length < count) {
+    const first = sources.length === 1 || rng() < focusShare ? sources[0]! : sources[1]!;
+    let open = available(first);
+    if (open.length === 0) open = available(sources.flat());
+    // Only weak items are left: go past their cap rather than end the session early.
+    if (open.length === 0) open = available(sources.flat(), true);
+    if (open.length === 0) break;
+    const minUsed = Math.min(...open.map(usedCount));
+    const candidates = open.filter((id) => usedCount(id) <= minUsed + extra(id));
     const id = weightedPick(
       candidates.map((value) => {
         let weight = itemWeight(opts.stats.get(value), opts.now);
         if (opts.preferWeak && weakIds.has(value)) weight *= 3;
         // Repeats get progressively less likely.
         weight /= 1 + (used.get(value) ?? 0);
+        weight *= recencyFactor(value);
         return { value, weight };
       }),
       rng,
@@ -185,6 +210,10 @@ function kanaChoices(item: KanaItem, type: QuestionType, distractorPool: readonl
   return [item, ...picked].map((k) => ({ itemId: k.id, label: label(k) }));
 }
 
+/** "red (adj.)" and "red" count as the same meaning, so they never compete as answers. */
+const baseMeaning = (w: WordItem) => w.meaning.replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+const sameAnswer = (a: WordItem, b: WordItem) => a.kana === b.kana || baseMeaning(a) === baseMeaning(b);
+
 function wordChoices(item: WordItem, type: QuestionType, distractorPool: readonly string[], difficulty: Difficulty, rng: Rng): QuizChoice[] {
   const needed = choiceCount(difficulty) - 1;
   const others = distractorPool
@@ -208,10 +237,30 @@ function wordChoices(item: WordItem, type: QuestionType, distractorPool: readonl
     ];
   }
 
-  // word-to-meaning
+  if (type === 'meaning-to-word' || type === 'listen') {
+    const shared = (a: string, b: string) => [...new Set(a)].filter((ch) => b.includes(ch)).length;
+    const byKana = new Map<string, WordItem>();
+    for (const o of others) if (!sameAnswer(o, item) && o.romaji !== item.romaji && !byKana.has(o.kana)) byKana.set(o.kana, o);
+    const picked = pickDistractors(
+      [...byKana.values()],
+      (o) => (Math.abs(o.kana.length - item.kana.length) <= 1 ? 1 : 0) + (shared(o.kana, item.kana) >= 1 ? 1 : 0) + (o.kana[0] === item.kana[0] ? 1 : 0),
+      needed,
+      difficulty,
+      rng,
+    );
+    return [item, ...picked].map((w) => ({ itemId: w.id, label: w.kana }));
+  }
+
+  // word-to-meaning, decode
   const byMeaning = new Map<string, WordItem>();
-  for (const o of others) if (o.meaning !== item.meaning && !byMeaning.has(o.meaning)) byMeaning.set(o.meaning, o);
-  const picked = pickDistractors([...byMeaning.values()], (o) => (o.category === item.category ? 2 : 0), needed, difficulty, rng);
+  for (const o of others) if (!sameAnswer(o, item) && !byMeaning.has(baseMeaning(o))) byMeaning.set(baseMeaning(o), o);
+  const picked = pickDistractors(
+    [...byMeaning.values()],
+    (o) => (o.category === item.category ? 2 : 0) + (type === 'decode' && o.loanword ? 3 : 0),
+    needed,
+    difficulty,
+    rng,
+  );
   return [item, ...picked].map((w) => ({ itemId: w.id, label: w.meaning }));
 }
 
@@ -228,7 +277,8 @@ export function buildQuestion(
     : wordChoices(item, type, distractorPool, difficulty, rng);
   const choices = shuffle(raw, rng);
   const correctIndex = choices.findIndex((c) => c.itemId === item.id);
-  const prompt = type === 'romaji-to-kana' ? item.romaji : item.kana;
+  const prompt =
+    type === 'romaji-to-kana' ? item.romaji : type === 'meaning-to-word' && item.kind === 'word' ? item.meaning : type === 'listen' ? '' : item.kana;
   const hint = type === 'word-to-meaning' ? item.romaji : undefined;
   return {
     id: `q${index}-${item.id}-${type}`,
@@ -241,13 +291,39 @@ export function buildQuestion(
   };
 }
 
-/** Chooses a question type for an item, leaning on reverse recognition as difficulty grows. */
-export function chooseType(item: LearningItem, allowed: readonly QuestionType[] | undefined, difficulty: Difficulty, rng: Rng): QuestionType {
-  const supported = supportedTypes(item).filter((t) => !allowed || allowed.includes(t));
+const WORD_TYPE_WEIGHTS: Record<Difficulty, Partial<Record<QuestionType, number>>> = {
+  1: { 'word-to-meaning': 3, reading: 2, 'meaning-to-word': 1, listen: 1, decode: 2 },
+  2: { 'word-to-meaning': 2, reading: 2, 'meaning-to-word': 2, listen: 2, decode: 2 },
+  3: { 'word-to-meaning': 1, reading: 2, 'meaning-to-word': 3, listen: 3, decode: 2 },
+};
+
+/**
+ * Chooses a question type for an item. Kana lean on reverse recognition as
+ * difficulty grows; words rotate through every supported type. The same type
+ * is never chosen three times in a row when an alternative exists.
+ */
+export function chooseType(
+  item: LearningItem,
+  allowed: readonly QuestionType[] | undefined,
+  difficulty: Difficulty,
+  rng: Rng,
+  recentTypes: readonly QuestionType[] = [],
+): QuestionType {
+  let supported = supportedTypes(item).filter((t) => !allowed || allowed.includes(t));
   if (supported.length === 0) return supportedTypes(item)[0]!;
   if (supported.length === 1) return supported[0]!;
-  const forwardShare = difficulty === 1 ? 0.7 : difficulty === 2 ? 0.55 : 0.45;
-  return rng() < forwardShare ? supported[0]! : supported[1]!;
+  const last = recentTypes[recentTypes.length - 1];
+  const streak = last !== undefined && recentTypes[recentTypes.length - 2] === last;
+  if (streak && supported.some((t) => t !== last)) supported = supported.filter((t) => t !== last);
+  if (item.kind === 'kana') {
+    if (supported.length === 1) return supported[0]!;
+    const forwardShare = difficulty === 1 ? 0.7 : difficulty === 2 ? 0.55 : 0.45;
+    return rng() < forwardShare ? supported[0]! : supported[1]!;
+  }
+  return weightedPick(
+    supported.map((t) => ({ value: t, weight: (WORD_TYPE_WEIGHTS[difficulty][t] ?? 1) * (t === last ? 0.4 : 1) })),
+    rng,
+  )!;
 }
 
 export function buildQuiz(opts: BuildQuizOptions): QuizQuestion[] {
@@ -260,10 +336,23 @@ export function buildQuiz(opts: BuildQuizOptions): QuizQuestion[] {
   const pool = opts.poolItemIds.filter(eligible);
   const sequence = selectItems({ ...opts, focusItemIds: focus, poolItemIds: pool, rng });
   const distractorPool = [...new Set([...focus, ...pool, ...opts.focusItemIds, ...opts.poolItemIds])];
+  const prefix = opts.idPrefix ?? '';
+  const typesSoFar: QuestionType[] = [];
   return sequence.map((id, i) => {
     const item = requireItem(id);
-    const type = chooseType(item, opts.types, opts.difficulty, rng);
-    return buildQuestion(item, type, distractorPool, opts.difficulty, rng, i);
+    const type = chooseType(item, opts.types, opts.difficulty, rng, typesSoFar);
+    typesSoFar.push(type);
+    const question = buildQuestion(item, type, distractorPool, opts.difficulty, rng, i);
+    question.id = prefix + question.id;
+    if (opts.retries) {
+      // Second chance: a different question type when the item supports one.
+      const others = opts.types ? supportedTypes(item).filter((t) => opts.types!.includes(t)) : supportedTypes(item);
+      const alt = others.filter((t) => t !== type);
+      const retryType = alt.length > 0 ? alt[Math.floor(rng() * alt.length)]! : type;
+      const retry = buildQuestion(item, retryType, distractorPool, opts.difficulty, rng, i);
+      question.retry = { ...retry, id: `${prefix}r-${retry.id}`, isRetry: true };
+    }
+    return question;
   });
 }
 

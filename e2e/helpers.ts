@@ -27,7 +27,8 @@ export async function answerQuizCorrectly(page: Page, answers: Record<string, st
 export async function completeVowelLesson(page: Page) {
   await page.goto('/learn/h1-vowels');
   await page.getByRole('button', { name: /Begin lesson/ }).click();
-  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: /^Next/ }).click();
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: /^Next/ }).click();
+  await expect(page.getByRole('heading', { name: 'Now you can read these words' })).toBeVisible();
   await page.getByRole('button', { name: /Practise matching/ }).click();
   await page.getByRole('button', { name: /Skip to the quiz|Start the quiz/ }).click();
   await answerQuizCorrectly(page, VOWELS);

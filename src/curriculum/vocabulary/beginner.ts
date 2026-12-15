@@ -1,3 +1,4 @@
+import { BOOK_WORDS } from './natureWords';
 import type { CurriculumModule, Lesson, WordCategory, WordItem } from '../../types/curriculum';
 
 /**
@@ -117,7 +118,7 @@ export const vocabularyModule: CurriculumModule = {
   id: 'vocabulary',
   title: 'Beginner vocabulary',
   description: 'Your first Japanese words, greetings and sentences, all written in hiragana.',
-  items: [...ANIMAL_WORDS, ...NATURE_WORDS, ...FOOD_WORDS, ...PEOPLE_WORDS, ...GREETING_WORDS, ...SENTENCES],
+  items: [...ANIMAL_WORDS, ...NATURE_WORDS, ...FOOD_WORDS, ...PEOPLE_WORDS, ...GREETING_WORDS, ...SENTENCES, ...BOOK_WORDS],
   lessons,
   chapters: [
     {
