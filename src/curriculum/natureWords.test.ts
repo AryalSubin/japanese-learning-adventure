@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LESSONS_IN_ORDER, WORD_ITEMS, newlyReadableWords, getItem } from './registry';
+import { readableWords } from '../services/statsService';
+import { KANA_ITEMS, LESSONS_IN_ORDER, WORD_ITEMS, newlyReadableWords, getItem } from './registry';
 import { BOOK_WORDS } from './vocabulary/natureWords';
 
 describe('nature-method words', () => {
@@ -22,9 +23,21 @@ describe('nature-method words', () => {
         unlocked.set(w.id, l.id);
       }
     }
-    // Words that need small っ are unlocked by the rule lesson instead of a kana lesson.
-    const missing = BOOK_WORDS.filter((w) => !unlocked.has(w.id) && !w.kana.includes('っ'));
+    // Words that need small っ or the bar ー are unlocked by a rule lesson instead of a kana lesson.
+    const missing = BOOK_WORDS.filter((w) => !unlocked.has(w.id) && !/[っー]/.test(w.kana));
     expect(missing.map((w) => w.kana)).toEqual([]);
+  });
+
+  it('never shows a word before ー or its combinations are taught', () => {
+    const lessonOf = (kana: string) =>
+      LESSONS_IN_ORDER.find((l) => newlyReadableWords(l).some((w) => w.kana === kana))?.id;
+    expect(lessonOf('けーき')).toBeUndefined();
+    expect(lessonOf('じゃず')).toBe('h3-j-by');
+    expect(lessonOf('びょういん')).toBe('h3-j-by');
+    expect(lessonOf('りょこう')).toBe('h3-ry-gy');
+    const allKana = new Set(KANA_ITEMS.map((k) => k.id));
+    expect(readableWords(allKana)).not.toContain('nm-keki');
+    expect(readableWords(new Set([...allKana, 'punct-chouonpu']))).toContain('nm-keki');
   });
 
   it('shows the first words in the lesson that makes them readable', () => {

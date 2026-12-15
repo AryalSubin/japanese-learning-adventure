@@ -79,4 +79,26 @@ describe('practice variety', () => {
     s = quizReducer(s, { type: 'finish' });
     expect(s.questions).toHaveLength(5);
   });
+
+  it('never offers two right answers', () => {
+    const pairs = [['nm-aka', 'nm-akai'], ['nm-seki', 'nm-zaseki'], ['nm-miruku', 'nm-gyunyu'], ['rule-matcha', 'nm-matcha']];
+    for (const [a, b] of pairs) {
+      for (const type of ['word-to-meaning', 'meaning-to-word'] as const) {
+        const qs = buildQuiz({ focusItemIds: [b!], poolItemIds: [a!, 'word-neko', 'word-inu', 'word-tori'], focusShare: 1, count: 2, stats: new Map(), difficulty: 3, now: NOW, types: [type], rng: seededRng(4) });
+        expect(qs.length).toBeGreaterThan(0);
+        for (const q of qs) expect(q.choices.map((c) => c.itemId), `${a} / ${b}`).not.toContain(a);
+      }
+    }
+  });
+
+  it('fills the session even when most of the pool is weak', () => {
+    for (const [size, weak] of [[20, 15], [12, 10], [20, 20]] as const) {
+      const pool = words.slice(0, size);
+      const stats = new Map(pool.slice(0, weak).map((id) => [id, { itemId: id, correct: 1, incorrect: 2, lapses: 0 }]));
+      for (let seed = 1; seed < 15; seed++) {
+        const ids = selectItems({ focusItemIds: [], poolItemIds: pool, count: 20, stats, difficulty: 2, now: NOW, rng: seededRng(seed) });
+        expect(ids).toHaveLength(20);
+      }
+    }
+  });
 });

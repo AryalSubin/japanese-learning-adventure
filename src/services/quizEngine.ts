@@ -101,19 +101,22 @@ export function selectItems(opts: BuildQuizOptions): string[] {
   const weakCap = Math.ceil(count * 0.6);
   let weakCount = picks.filter((id) => weakIds.has(id)).length;
 
-  let guard = 0;
-  while (picks.length < count && guard++ < count * 20) {
-    const fromFocus = rng() < focusShare;
-    const source = fromFocus ? focus : pool;
-    const minUsed = source.reduce((m, id) => Math.min(m, used.get(id) ?? 0), Infinity);
-    const candidates = source.filter(
-      (id) => (used.get(id) ?? 0) < maxRepeats + (weakIds.has(id) ? 1 : 0) && (used.get(id) ?? 0) <= minUsed + (weakIds.has(id) ? 1 : 0) && (weakCount < weakCap || !weakIds.has(id)),
-    );
-    if (candidates.length === 0) {
-      if (source === pool && focus.some((id) => (used.get(id) ?? 0) < maxRepeats)) continue;
-      if (source === focus && pool.some((id) => (used.get(id) ?? 0) < maxRepeats)) continue;
-      break;
-    }
+  // focusShare 1 or 0 means only that source may be asked about; the other only supplies distractors.
+  const sources = focusShare >= 1 ? [focus] : focusShare <= 0 ? [pool] : [focus, pool];
+  const usedCount = (id: string) => used.get(id) ?? 0;
+  const extra = (id: string) => (weakIds.has(id) ? 1 : 0);
+  const available = (source: readonly string[], ignoreWeakCap = false) =>
+    source.filter((id) => usedCount(id) < maxRepeats + extra(id) && (ignoreWeakCap || weakCount < weakCap || !weakIds.has(id)));
+
+  while (picks.length < count) {
+    const first = sources.length === 1 || rng() < focusShare ? sources[0]! : sources[1]!;
+    let open = available(first);
+    if (open.length === 0) open = available(sources.flat());
+    // Only weak items are left: go past their cap rather than end the session early.
+    if (open.length === 0) open = available(sources.flat(), true);
+    if (open.length === 0) break;
+    const minUsed = Math.min(...open.map(usedCount));
+    const candidates = open.filter((id) => usedCount(id) <= minUsed + extra(id));
     const id = weightedPick(
       candidates.map((value) => {
         let weight = itemWeight(opts.stats.get(value), opts.now);
@@ -207,6 +210,10 @@ function kanaChoices(item: KanaItem, type: QuestionType, distractorPool: readonl
   return [item, ...picked].map((k) => ({ itemId: k.id, label: label(k) }));
 }
 
+/** "red (adj.)" and "red" count as the same meaning, so they never compete as answers. */
+const baseMeaning = (w: WordItem) => w.meaning.replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+const sameAnswer = (a: WordItem, b: WordItem) => a.kana === b.kana || baseMeaning(a) === baseMeaning(b);
+
 function wordChoices(item: WordItem, type: QuestionType, distractorPool: readonly string[], difficulty: Difficulty, rng: Rng): QuizChoice[] {
   const needed = choiceCount(difficulty) - 1;
   const others = distractorPool
@@ -233,7 +240,7 @@ function wordChoices(item: WordItem, type: QuestionType, distractorPool: readonl
   if (type === 'meaning-to-word' || type === 'listen') {
     const shared = (a: string, b: string) => [...new Set(a)].filter((ch) => b.includes(ch)).length;
     const byKana = new Map<string, WordItem>();
-    for (const o of others) if (o.kana !== item.kana && o.romaji !== item.romaji && !byKana.has(o.kana)) byKana.set(o.kana, o);
+    for (const o of others) if (!sameAnswer(o, item) && o.romaji !== item.romaji && !byKana.has(o.kana)) byKana.set(o.kana, o);
     const picked = pickDistractors(
       [...byKana.values()],
       (o) => (Math.abs(o.kana.length - item.kana.length) <= 1 ? 1 : 0) + (shared(o.kana, item.kana) >= 1 ? 1 : 0) + (o.kana[0] === item.kana[0] ? 1 : 0),
@@ -246,7 +253,7 @@ function wordChoices(item: WordItem, type: QuestionType, distractorPool: readonl
 
   // word-to-meaning, decode
   const byMeaning = new Map<string, WordItem>();
-  for (const o of others) if (o.meaning !== item.meaning && !byMeaning.has(o.meaning)) byMeaning.set(o.meaning, o);
+  for (const o of others) if (!sameAnswer(o, item) && !byMeaning.has(baseMeaning(o))) byMeaning.set(baseMeaning(o), o);
   const picked = pickDistractors(
     [...byMeaning.values()],
     (o) => (o.category === item.category ? 2 : 0) + (type === 'decode' && o.loanword ? 3 : 0),

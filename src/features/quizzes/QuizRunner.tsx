@@ -4,7 +4,7 @@ import type { QuizKind, QuizQuestion, QuizResult, RomajiAssist } from '../../typ
 import { initQuizSession, quizReducer, toQuizResult } from './quizSession';
 import { getItem } from '../../curriculum/registry';
 import { useSpeak, useSpeechStatus } from '../../hooks/useSpeech';
-import { useSettings, useActiveCompanion } from '../../hooks/useLiveData';
+import { useSettings, useSettingsLoaded, useActiveCompanion } from '../../hooks/useLiveData';
 import { useUiStore } from '../../stores/uiStore';
 import { audioService } from '../../services/audioService';
 import { getCompanion } from '../../game/companions/definitions';
@@ -41,6 +41,7 @@ const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.le
 export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitMs, stopOnMistake, onFinish, onQuit }: Props) {
   const [state, dispatch] = useReducer(quizReducer, questions, (q) => initQuizSession(q, Date.now()));
   const settings = useSettings();
+  const loadedSettings = useSettingsLoaded();
   const speak = useSpeak();
   const speechStatus = useSpeechStatus();
   const react = useUiStore((s) => s.react);
@@ -82,11 +83,12 @@ export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitM
 
   // Romaji→kana prompts can be spoken without giving the answer away; listening questions always play.
   useEffect(() => {
-    if (!q || !item || state.phase !== 'answering') return;
+    // useSettings returns defaults until the saved settings load, so wait for them before playing anything.
+    if (!q || !item || state.phase !== 'answering' || !loadedSettings || loadedSettings.masterMute) return;
     if (q.type === 'listen') void speak(item.speech ?? item.kana);
     else if (settings.autoPronounce && q.type === 'romaji-to-kana') void speak(item.speech ?? item.kana);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q?.id]);
+  }, [q?.id, loadedSettings === undefined]);
 
   const answer = useCallback(
     (choice: number) => {
@@ -121,7 +123,8 @@ export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitM
   const correctChoice = q.choices[q.correctIndex]!;
   const isJapanesePrompt = q.type !== 'romaji-to-kana' && q.type !== 'meaning-to-word';
   const japaneseChoices = q.type === 'romaji-to-kana' || q.type === 'meaning-to-word' || q.type === 'listen';
-  const noVoice = q.type === 'listen' && (speechStatus === 'unsupported' || speechStatus === 'no-japanese-voice');
+  const noVoice = speechStatus === 'unsupported' || speechStatus === 'no-japanese-voice';
+  const cannotHear = settings.masterMute || noVoice;
   const showHintControl = q.type === 'word-to-meaning' && q.hint;
   const progress = timeLimitMs ? 1 - remaining / timeLimitMs : state.index / state.questions.length;
 
@@ -156,7 +159,17 @@ export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitM
           {q.type === 'listen' ? (
             <div className="quiz-listen">
               <SpeakButton text={item.speech ?? item.kana} label="Play the word again" />
-              {noVoice && <span className="romaji">No Japanese voice found on this device. Reading: {item.romaji}</span>}
+              {cannotHear || state.hintShown ? (
+                <span className="romaji">
+                  {settings.masterMute ? 'Sound is muted. ' : noVoice ? 'No Japanese voice found on this device. ' : ''}Reading: {item.romaji}
+                </span>
+              ) : (
+                state.phase === 'answering' && (
+                  <button type="button" className="romaji-reveal" onClick={() => dispatch({ type: 'show-hint' })}>
+                    Can't hear it? Show the reading
+                  </button>
+                )
+              )}
             </div>
           ) : (
             <div className={`quiz-prompt ${isJapanesePrompt ? 'kana' : 'romaji-prompt'} ${[...q.prompt].length > 4 ? 'long' : ''}`} lang={isJapanesePrompt ? 'ja' : 'en'}>

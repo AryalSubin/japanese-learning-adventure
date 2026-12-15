@@ -13,7 +13,13 @@ const entry = /\("([^"]+)", "([^"]+)", "([^"]+)", (true|false)\)/g;
 // Disambiguate homophones/duplicate meanings that would give two right answers.
 // The app's romaji checker spells the long ええ as ē.
 const ROMAJI_OVERRIDES = { ええ: 'ē' };
-const MEANING_OVERRIDES = { ざせき: 'reserved seat (in a venue)', ぎゅうにゅう: "cow's milk" };
+const MEANING_OVERRIDES = {
+  ざせき: 'seat (in a theatre or train)',
+  ぎゅうにゅう: "milk (cow's)",
+  ぱんつ: 'underpants',
+};
+// Starred in the book, but native Japanese words rather than loanwords an English speaker would know.
+const NOT_LOANWORDS = new Set(['ぱたぱた', 'ぴかぴか', 'ぷかぷか', 'ぺこぺこ', 'じんじゃ']);
 
 const seenKana = new Set();
 const usedIds = new Set();
@@ -30,7 +36,7 @@ for (const page of pages) {
     let id = 'nm-' + romajiRaw.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
     for (let n = 2; usedIds.has(id); n++) id = id.replace(/-\d+$/, '') + '-' + n;
     usedIds.add(id);
-    out.push({ id, kana, romaji: romajiFixed, meaning, loanword: star === 'true', section });
+    out.push({ id, kana, romaji: romajiFixed, meaning, loanword: star === 'true' && !NOT_LOANWORDS.has(kana), section });
   }
 }
 // Fix duplicate meanings across *different* kana (one correct answer per question).

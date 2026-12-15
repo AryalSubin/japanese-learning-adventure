@@ -1,5 +1,5 @@
 import { progressRepository } from '../database/repositories/progressRepository';
-import { BASIC_KANA_IDS, KANA_ITEMS, WORD_ITEMS, getItem } from '../curriculum/registry';
+import { BASIC_KANA_IDS, KANA_ITEMS, WORD_ITEMS, getItem, kanaUnits } from '../curriculum/registry';
 import type { ItemStats } from './srs';
 import type { CharacterProgressRecord, ReviewItemRecord } from '../types/db';
 
@@ -23,8 +23,6 @@ export interface LearnerStats {
   itemStats: Map<string, ItemStats>;
 }
 
-const IGNORED_CHARS = /[\s。、「」？！ー]/g;
-
 export function buildItemStats(progress: readonly CharacterProgressRecord[], reviews: readonly ReviewItemRecord[]): Map<string, ItemStats> {
   const reviewById = new Map(reviews.map((r) => [r.itemId, r]));
   const map = new Map<string, ItemStats>();
@@ -41,21 +39,22 @@ export function buildItemStats(progress: readonly CharacterProgressRecord[], rev
   return map;
 }
 
-/** Characters the learner can read, derived from learned kana (and っ once taught). */
+/** Kana units the learner can read: learned kana, plus っ and ー once their rule lessons are passed. */
 export function knownCharacters(learned: ReadonlySet<string>): Set<string> {
   const chars = new Set<string>();
   for (const id of learned) {
     const item = getItem(id);
-    if (item?.kind === 'kana') for (const ch of item.kana) chars.add(ch);
+    if (item?.kind === 'kana') chars.add(item.kana);
   }
   if (learned.has('rule-kitte')) chars.add('っ');
+  if (learned.has('punct-chouonpu')) chars.add('ー');
   return chars;
 }
 
 export function readableWords(learned: ReadonlySet<string>): string[] {
   const chars = knownCharacters(learned);
   return WORD_ITEMS.filter(
-    (w) => !w.id.startsWith('punct-') && [...w.kana.replace(IGNORED_CHARS, '')].every((ch) => chars.has(ch)),
+    (w) => !w.id.startsWith('punct-') && kanaUnits(w.kana).every((unit) => chars.has(unit)),
   ).map((w) => w.id);
 }
 
