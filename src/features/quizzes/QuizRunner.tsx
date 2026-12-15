@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { QuizKind, QuizQuestion, QuizResult, RomajiAssist } from '../../types/quiz';
 import { initQuizSession, quizReducer, toQuizResult } from './quizSession';
 import { getItem } from '../../curriculum/registry';
-import { useSpeak } from '../../hooks/useSpeech';
+import { useSpeak, useSpeechStatus } from '../../hooks/useSpeech';
 import { useSettings, useActiveCompanion } from '../../hooks/useLiveData';
 import { useUiStore } from '../../stores/uiStore';
 import { audioService } from '../../services/audioService';
@@ -31,6 +31,9 @@ const QUESTION_LABEL: Record<QuizQuestion['type'], string> = {
   'romaji-to-kana': 'Which character is this?',
   'word-to-meaning': 'What does this mean?',
   reading: 'How is this read?',
+  'meaning-to-word': 'Which word means this?',
+  decode: 'You may know this word. What is it in English?',
+  listen: 'Listen: which word did you hear?',
 };
 
 const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
@@ -39,6 +42,7 @@ export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitM
   const [state, dispatch] = useReducer(quizReducer, questions, (q) => initQuizSession(q, Date.now()));
   const settings = useSettings();
   const speak = useSpeak();
+  const speechStatus = useSpeechStatus();
   const react = useUiStore((s) => s.react);
   const companion = useActiveCompanion();
   const lines = companion ? getCompanion(companion.companionId)?.lines : undefined;
@@ -76,9 +80,11 @@ export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitM
     return () => clearInterval(t);
   }, [timeLimitMs]);
 
-  // Romaji→kana prompts can be spoken without giving the answer away.
+  // Romaji→kana prompts can be spoken without giving the answer away; listening questions always play.
   useEffect(() => {
-    if (q && settings.autoPronounce && state.phase === 'answering' && q.type === 'romaji-to-kana' && item) void speak(item.speech ?? item.kana);
+    if (!q || !item || state.phase !== 'answering') return;
+    if (q.type === 'listen') void speak(item.speech ?? item.kana);
+    else if (settings.autoPronounce && q.type === 'romaji-to-kana') void speak(item.speech ?? item.kana);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q?.id]);
 
@@ -86,7 +92,7 @@ export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitM
     (choice: number) => {
       if (!q || state.phase !== 'answering') return;
       const correct = choice === q.correctIndex;
-      dispatch({ type: 'answer', choice, now: Date.now() });
+      dispatch({ type: 'answer', choice, now: Date.now(), requeue: kind !== 'lesson' && !timeLimitMs && !stopOnMistake });
       audioService.play(correct ? 'correct' : 'incorrect');
       react(correct ? 'happy' : 'sad', correct ? (pick(lines?.correct ?? []) ?? null) : (pick(lines?.incorrect ?? []) ?? null), 1600);
       if (settings.autoPronounce && item && (item.speech ?? item.kana)) void speak(item.speech ?? item.kana);
@@ -94,7 +100,7 @@ export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitM
       // In speed mode, keep momentum on correct answers.
       if (correct && timeLimitMs) setTimeout(() => dispatch({ type: 'next', now: Date.now() }), 450);
     },
-    [q, state.phase, react, lines, settings.autoPronounce, item, speak, stopOnMistake, timeLimitMs],
+    [q, state.phase, react, lines, settings.autoPronounce, item, speak, stopOnMistake, timeLimitMs, kind],
   );
 
   // Keyboard: 1–5 pick a choice, Enter/Space continues.
@@ -113,7 +119,9 @@ export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitM
 
   if (!q || !item) return null;
   const correctChoice = q.choices[q.correctIndex]!;
-  const isJapanesePrompt = q.type !== 'romaji-to-kana';
+  const isJapanesePrompt = q.type !== 'romaji-to-kana' && q.type !== 'meaning-to-word';
+  const japaneseChoices = q.type === 'romaji-to-kana' || q.type === 'meaning-to-word' || q.type === 'listen';
+  const noVoice = q.type === 'listen' && (speechStatus === 'unsupported' || speechStatus === 'no-japanese-voice');
   const showHintControl = q.type === 'word-to-meaning' && q.hint;
   const progress = timeLimitMs ? 1 - remaining / timeLimitMs : state.index / state.questions.length;
 
@@ -144,9 +152,17 @@ export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitM
           <p id={`${q.id}-label`} className="quiz-label">
             {QUESTION_LABEL[q.type]}
           </p>
-          <div className={`quiz-prompt ${isJapanesePrompt ? 'kana' : 'romaji-prompt'} ${[...q.prompt].length > 4 ? 'long' : ''}`} lang={isJapanesePrompt ? 'ja' : 'en'}>
-            {q.prompt}
-          </div>
+          {q.isRetry && <p className="chip chip-shu quiz-retry">Second chance</p>}
+          {q.type === 'listen' ? (
+            <div className="quiz-listen">
+              <SpeakButton text={item.speech ?? item.kana} label="Play the word again" />
+              {noVoice && <span className="romaji">No Japanese voice found on this device. Reading: {item.romaji}</span>}
+            </div>
+          ) : (
+            <div className={`quiz-prompt ${isJapanesePrompt ? 'kana' : 'romaji-prompt'} ${[...q.prompt].length > 4 ? 'long' : ''}`} lang={isJapanesePrompt ? 'ja' : 'en'}>
+              {q.prompt}
+            </div>
+          )}
           {showHintControl && (
             <div className="quiz-hint">
               {romajiAssist === 'full' || state.hintShown || state.phase === 'feedback' ? (
@@ -159,7 +175,7 @@ export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitM
             </div>
           )}
 
-          <div className={`quiz-choices ${q.type === 'romaji-to-kana' ? 'kana-choices' : ''}`} role="group" aria-label="Answers">
+          <div className={`quiz-choices ${japaneseChoices ? 'kana-choices' : ''}`} role="group" aria-label="Answers">
             {q.choices.map((c, i) => {
               const status =
                 state.phase === 'feedback' ? (i === q.correctIndex ? 'correct' : i === state.selected ? 'wrong' : 'dim') : '';
@@ -175,7 +191,7 @@ export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitM
                   <span className="choice-key" aria-hidden="true">
                     {i + 1}
                   </span>
-                  <span className={q.type === 'romaji-to-kana' ? 'kana' : ''} lang={q.type === 'romaji-to-kana' ? 'ja' : undefined}>
+                  <span className={japaneseChoices ? 'kana' : ''} lang={japaneseChoices ? 'ja' : undefined}>
                     {c.label}
                   </span>
                   {status === 'correct' && <Icon name="check" className="choice-mark" />}

@@ -270,3 +270,51 @@ export function WordListCard({ items }: { items: readonly WordItem[] }) {
     </article>
   );
 }
+
+/** "Read these words": words that just became readable, kana first; tap to reveal reading and meaning. */
+export function ReadWordsCard({ words }: { words: readonly WordItem[] }) {
+  const speak = useSpeak();
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (id: string, text: string) => {
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    void speak(text);
+  };
+  return (
+    <article className="teach-card rule">
+      <div className="teach-body" style={{ gridColumn: '1 / -1' }}>
+        <h2 className="rule-heading">Now you can read these words</h2>
+        <p className="text-soft">
+          Say each word from the kana first. Then tap it to hear it and see the reading and meaning. ★ means you may already know it: English borrowed it from Japanese, or Japanese from English.
+          Real signs write loanwords in katakana; it follows the same chart.
+        </p>
+        <ul className="read-words">
+          {words.map((w) => (
+            <li key={w.id}>
+              <button type="button" className="read-word" aria-expanded={open.has(w.id)} onClick={() => toggle(w.id, w.speech ?? w.kana)}>
+                <span className="kana read-word-kana" lang="ja">
+                  {w.kana}
+                </span>
+                <span className="read-word-info">
+                  {w.loanword && <span className="chip chip-kin" title="Loanword">★</span>}
+                  {open.has(w.id) ? (
+                    <>
+                      <span className="romaji">{w.romaji}</span>
+                      <span className="text-soft">{w.meaning}</span>
+                    </>
+                  ) : (
+                    <span className="small text-faint">tap to check</span>
+                  )}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </article>
+  );
+}

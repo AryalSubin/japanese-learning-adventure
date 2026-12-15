@@ -254,6 +254,10 @@ export function labelForKind(kind: QuizResult['kind']): string {
     reading: 'Reading challenge',
     speed: 'Speed challenge',
     perfect: 'Perfect streak',
+    today: "Today's mix",
+    garden: 'Word garden',
+    loanword: 'Loanword detective',
+    listen: 'Listening',
   };
   return labels[kind];
 }

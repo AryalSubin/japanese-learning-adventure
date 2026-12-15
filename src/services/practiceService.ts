@@ -6,6 +6,7 @@ import { buildQuiz, computeDifficulty, computeRomajiAssist, type Difficulty } fr
 import { loadLearnerStats, type LearnerStats } from './statsService';
 import { revisionPriority } from './srs';
 import { formatRelativeDue } from '../utils/date';
+import { loadRecent, loadSessionLength, rememberRecent } from './recentItems';
 
 export interface PreparedQuiz {
   questions: QuizQuestion[];
@@ -57,17 +58,22 @@ export async function prepareLessonQuiz(lessonId: string, now = Date.now()): Pro
 interface ModeSpec {
   types?: QuestionType[];
   source: 'kana' | 'words' | 'all';
-  count: number;
+  /** Fixed size; otherwise the learner's chosen session length is used. */
+  count?: number;
+  /** Only loanwords (★ words). */
+  loanwordsOnly?: boolean;
 }
 
-const MODE_SPECS: Record<Exclude<PracticeMode, 'revision' | 'mistakes'>, ModeSpec> = {
-  recognition: { types: ['kana-to-romaji'], source: 'kana', count: 12 },
-  reverse: { types: ['romaji-to-kana'], source: 'kana', count: 12 },
-  mixed: { source: 'all', count: 15 },
-  vocabulary: { types: ['word-to-meaning'], source: 'words', count: 10 },
-  reading: { types: ['reading'], source: 'words', count: 10 },
-  speed: { types: ['kana-to-romaji', 'romaji-to-kana'], source: 'kana', count: 80 },
-  perfect: { source: 'kana', count: 60 },
+const MODE_SPECS: Record<Exclude<PracticeMode, 'revision' | 'mistakes' | 'today' | 'garden'>, ModeSpec> = {
+  recognition: { types: ['kana-to-romaji'], source: 'kana' },
+  reverse: { types: ['romaji-to-kana'], source: 'kana' },
+  mixed: { source: 'all' },
+  vocabulary: { types: ['word-to-meaning', 'meaning-to-word'], source: 'words' },
+  reading: { types: ['reading'], source: 'words' },
+  listen: { types: ['listen'], source: 'words' },
+  loanword: { types: ['decode'], source: 'words', loanwordsOnly: true },
+  speed: { types: ['kana-to-romaji', 'romaji-to-kana'], source: 'kana' },
+  perfect: { source: 'kana' },
 };
 
 export async function preparePractice(mode: PracticeMode, opts: { romajiFree?: boolean } = {}, now = Date.now()): Promise<PreparedQuiz> {
@@ -76,6 +82,39 @@ export async function preparePractice(mode: PracticeMode, opts: { romajiFree?: b
   const kana = learnedKana(stats);
   const words = stats.readableWordIds;
   const base = { romajiAssist: assist, difficulty };
+  const profileId = getActiveProfileId();
+  const recentIds = loadRecent(profileId);
+  const size = loadSessionLength();
+  const finalize = (q: PreparedQuiz): PreparedQuiz => {
+    // Remember what was asked, so the next session leans towards other items.
+    if (q.questions.length > 0 && !q.timeLimitMs) rememberRecent(profileId, q.questions.map((x) => x.itemId));
+    return q;
+  };
+  const common = { stats: stats.itemStats, difficulty, now, recentIds, retries: true } as const;
+
+  if (mode === 'today') {
+    // Three stages: warm up on kana, read words (new and due first), then harder question types.
+    if (kana.length < 3) return { ...base, questions: [], unavailable: 'Pass your first lesson to unlock this practice.' };
+    const warm = Math.max(3, Math.round(size * 0.25));
+    const hard = Math.max(3, Math.round(size * 0.25));
+    const mid = Math.max(4, size - warm - hard);
+    const stage1 = buildQuiz({ ...common, focusItemIds: [], poolItemIds: kana, count: warm, types: ['kana-to-romaji', 'romaji-to-kana'], idPrefix: 's1-' });
+    const stage2 = words.length >= 4
+      ? buildQuiz({ ...common, focusItemIds: [], poolItemIds: words, count: mid, types: ['word-to-meaning', 'reading', 'meaning-to-word'], idPrefix: 's2-' })
+      : buildQuiz({ ...common, focusItemIds: [], poolItemIds: kana, count: mid, types: ['kana-to-romaji', 'romaji-to-kana'], idPrefix: 's2-' });
+    const stage3 = words.length >= 4
+      ? buildQuiz({ ...common, focusItemIds: [], poolItemIds: words, count: hard, types: ['listen', 'decode', 'meaning-to-word'], idPrefix: 's3-' })
+      : [];
+    // The same item may not open the next stage straight after closing the previous one.
+    return finalize({ ...base, questions: [...stage1, ...stage2, ...stage3] });
+  }
+
+  if (mode === 'garden') {
+    const unseen = words.filter((id) => !stats.itemStats.has(id));
+    if (words.length < 4) return { ...base, questions: [], unavailable: `Learn a few more characters first. Words unlock as soon as you can read every character in them (${words.length} so far).` };
+    const questions = buildQuiz({ ...common, focusItemIds: unseen.slice(0, Math.ceil(size * 0.6)), poolItemIds: words, focusShare: 0.7, count: size });
+    return finalize({ ...base, questions });
+  }
 
   if (mode === 'revision') {
     const due = [...stats.itemStats.values()]
@@ -96,15 +135,13 @@ export async function preparePractice(mode: PracticeMode, opts: { romajiFree?: b
     // Questions only about due items; distractors from everything learned.
     const wider = [...new Set([...stats.learnedItemIds, ...words])].filter((id) => !due.includes(id));
     const questions = buildQuiz({
+      ...common,
       focusItemIds: due,
       poolItemIds: wider,
       focusShare: 1,
-      count: Math.max(due.length, Math.min(15, due.length * 2)),
-      stats: stats.itemStats,
-      difficulty,
-      now,
+      count: Math.max(due.length, Math.min(size, due.length * 2)),
     });
-    return { ...base, questions };
+    return finalize({ ...base, questions });
   }
 
   if (mode === 'mistakes') {
@@ -113,12 +150,13 @@ export async function preparePractice(mode: PracticeMode, opts: { romajiFree?: b
     if (weak.length === 0) {
       return { ...base, questions: [], unavailable: learned.length ? 'No mistakes recorded yet. Nice work! Mixed practice keeps you sharp.' : 'Pass a lesson first, then come back here to fix tricky characters.' };
     }
-    const questions = buildQuiz({ focusItemIds: [], poolItemIds: learned, count: 12, stats: stats.itemStats, difficulty, preferWeak: true, now });
-    return { ...base, questions };
+    const questions = buildQuiz({ ...common, focusItemIds: [], poolItemIds: learned, count: Math.round(size * 0.6), preferWeak: true });
+    return finalize({ ...base, questions });
   }
 
   const spec = MODE_SPECS[mode];
-  const pool = spec.source === 'kana' ? kana : spec.source === 'words' ? words : [...kana, ...words];
+  const allWords = spec.loanwordsOnly ? words.filter((id) => (getItem(id) as { loanword?: boolean } | undefined)?.loanword) : words;
+  const pool = spec.source === 'kana' ? kana : spec.source === 'words' ? allWords : [...kana, ...words];
   const minimum = spec.source === 'words' ? 4 : 3;
   if (pool.length < minimum) {
     return {
@@ -126,15 +164,17 @@ export async function preparePractice(mode: PracticeMode, opts: { romajiFree?: b
       questions: [],
       unavailable:
         spec.source === 'words'
-          ? `Learn a few more characters first. Words unlock as soon as you can read every character in them (${words.length} so far).`
+          ? `Learn a few more characters first. ${spec.loanwordsOnly ? 'Loanwords' : 'Words'} unlock as soon as you can read every character in them (${allWords.length} so far).`
           : 'Pass your first lesson to unlock this practice.',
     };
   }
-  const questions = buildQuiz({ focusItemIds: [], poolItemIds: pool, count: spec.count, stats: stats.itemStats, difficulty, ...(spec.types ? { types: spec.types } : {}), now });
-  return {
+  const timed = mode === 'speed' || mode === 'perfect';
+  const count = mode === 'speed' ? 80 : mode === 'perfect' ? 60 : (spec.count ?? size);
+  const questions = buildQuiz({ ...common, retries: !timed, focusItemIds: [], poolItemIds: pool, count, ...(spec.types ? { types: spec.types } : {}) });
+  return finalize({
     ...base,
     questions,
     ...(mode === 'speed' ? { timeLimitMs: 60_000 } : {}),
     ...(mode === 'perfect' ? { stopOnMistake: true } : {}),
-  };
+  });
 }
