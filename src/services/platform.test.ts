@@ -103,6 +103,17 @@ describe('flashcard engine', () => {
     expect(checkTypedAny(neko, 'a cat')).toBe(true);
     expect(checkTypedAny(neko, 'dog')).toBe(false);
   });
+  it('has kanji cards from the start, beginning with the first pack', () => {
+    expect(candidateItems('kanji').length).toBe(50);
+    const deck = buildDeck({ mode: 'kanji', size: 5, stats: new Map(), now: 0, rng: seededRng(1) });
+    expect(deck.map((c) => c.itemId).sort()).toEqual(['kanji-人', 'kanji-山', 'kanji-川', 'kanji-日', 'kanji-月'].sort());
+  });
+  it('keeps the katakana deck to words written in katakana', () => {
+    const items = candidateItems('katakana');
+    expect(items.length).toBeGreaterThan(50);
+    for (const i of items) expect(i.kind === 'word' && /^[\u30a0-\u30ffー・]+$/.test(i.written ?? ''), i.id).toBe(true);
+    expect(items.some((i) => i.id === 'nm-nintendo')).toBe(false);
+  });
   it('grades automatically from correctness, hints and speed', () => {
     expect(autoGrade(false, 1000, false)).toBe('again');
     expect(autoGrade(true, 1000, true)).toBe('hard');

@@ -21,7 +21,7 @@ export const FLASHCARD_MODES: readonly { id: FlashcardMode; title: string; ja: s
   { id: 'en-jp', title: 'English → Japanese', ja: 'にほんご', description: 'See the meaning, recall the Japanese.', styles: ['reveal', 'choose', 'type'] },
   { id: 'romaji-jp', title: 'Romaji → Japanese', ja: 'もじ', description: 'Read romaji, pick or type the Japanese spelling.', styles: ['choose', 'type', 'reveal'] },
   { id: 'katakana', title: 'Katakana words', ja: 'カタカナ', description: 'Loanwords and names, in katakana.', styles: ['reveal', 'choose', 'type'] },
-  { id: 'kanji', title: 'Kanji', ja: 'かんじ', description: 'Meaning and reading of each kanji you have studied.', styles: ['reveal', 'choose', 'type'] },
+  { id: 'kanji', title: 'Kanji', ja: 'かんじ', description: 'Meaning and readings of each kanji, starting with the first pack.', styles: ['reveal', 'choose', 'type'] },
   { id: 'listening', title: 'Listening', ja: 'きく', description: 'Hear the word in a Japanese voice, recall it.', styles: ['choose', 'reveal', 'type'] },
   { id: 'mixed', title: 'Mixed review', ja: 'まぜる', description: 'A bit of everything, due cards first.', styles: ['reveal', 'choose', 'type'] },
 ];
@@ -94,9 +94,12 @@ export function candidateItems(mode: FlashcardMode, category?: WordCategory, kno
   const words = WORD_ITEMS.filter(isCardWord).filter((w) => !category || w.category === category);
   switch (mode) {
     case 'katakana':
-      return words.filter((w) => (w.written && isAllKatakana(w.written)) || w.loanword);
+      // Only words really written in katakana (not loanwords spelled with kanji, like 任天堂).
+      return words.filter((w) => !!w.written && isAllKatakana(w.written));
     case 'kanji':
-      return KANJI_ITEMS.filter((k) => !studiedKanji || studiedKanji.has(k.id));
+      // Every kanji is available; ones you have studied come back on schedule,
+      // new ones arrive in curriculum order (see buildDeck).
+      return [...KANJI_ITEMS];
     case 'mixed':
       return [...words, ...KANJI_ITEMS.filter((k) => studiedKanji?.has(k.id) || knowledge?.kanji.has(k.kana))];
     default:
@@ -157,7 +160,8 @@ export function buildDeck(opts: BuildDeckOptions): Flashcard[] {
   const seen = (i: LearningItem) => opts.stats.has(i.id);
   const due = pool.filter((i) => seen(i) && (opts.stats.get(i.id)?.dueAt ?? Infinity) <= opts.now);
   const weak = pool.filter((i) => seen(i) && !due.includes(i)).sort((a, b) => itemWeight(opts.stats.get(b.id), opts.now) - itemWeight(opts.stats.get(a.id), opts.now));
-  const fresh = shuffle(pool.filter((i) => !seen(i)), rng);
+  // New kanji follow the curriculum (日月人山川 first); new words are mixed up.
+  const fresh = opts.mode === 'kanji' ? pool.filter((i) => !seen(i)) : shuffle(pool.filter((i) => !seen(i)), rng);
   const maxNew = opts.onlyItemIds ? Infinity : (opts.maxNew ?? Math.max(3, Math.ceil(opts.size / 3)));
 
   const picked: LearningItem[] = [];

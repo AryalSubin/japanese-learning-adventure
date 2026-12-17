@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import type { WordCategory } from '../../types/curriculum';
 import type { ReviewGrade } from '../../types/db';
@@ -225,15 +225,7 @@ function FlashcardSetup({
           <span className="chip chip-shu"><strong>{sum.due}</strong> due</span>
         </div>
         {items.length === 0 ? (
-          <p className="text-soft">
-            {setup.mode === 'kanji' ? (
-              <>
-                Study your first kanji pack in <Link to="/learn?track=kanji">Lessons</Link> to unlock kanji cards.
-              </>
-            ) : (
-              'No cards here yet.'
-            )}
-          </p>
+          <p className="text-soft">No cards in this topic for this mode. Pick another topic or “All topics”.</p>
         ) : (
           <button type="button" className="btn btn-primary btn-lg" onClick={() => onStart(setup)}>
             <Icon name="play" size={18} /> Start {Math.min(setup.size, items.length)} cards
