@@ -28,20 +28,27 @@ async function context(now: number) {
 }
 
 const learnedKana = (s: LearnerStats) => [...s.learnedItemIds].filter((id) => KANA_IDS.has(id));
-const learnedWords = (s: LearnerStats) => [...s.learnedItemIds].filter((id) => !KANA_IDS.has(id) && !id.startsWith('punct-'));
+const learnedKatakana = (s: LearnerStats) => learnedKana(s).filter((id) => getItem(id)?.moduleId === 'katakana');
+const learnedKanji = (s: LearnerStats) => [...s.learnedItemIds].filter((id) => getItem(id)?.kind === 'kanji');
+const learnedWords = (s: LearnerStats) => [...s.learnedItemIds].filter((id) => getItem(id)?.kind === 'word' && !id.startsWith('punct-'));
 
 export async function prepareLessonQuiz(lessonId: string, now = Date.now()): Promise<PreparedQuiz> {
   const lesson = getLesson(lessonId);
   if (!lesson) throw new Error(`Unknown lesson: ${lessonId}`);
   const mod = getModuleForLesson(lessonId);
   const { stats, difficulty, assist } = await context(now);
+  const focus = getItem(lesson.itemIds[0]!);
   const isKana = lesson.type === 'kana' || (lesson.type === 'review' && lesson.itemIds.every((id) => KANA_IDS.has(id)));
-  const pool = (isKana ? learnedKana(stats) : learnedWords(stats)).filter((id) => {
+  const isKanji = lesson.type === 'kanji' || focus?.kind === 'kanji';
+  const pool = (isKanji ? learnedKanji(stats) : isKana ? learnedKana(stats) : learnedWords(stats)).filter((id) => {
     const item = getItem(id);
-    const focus = getItem(lesson.itemIds[0]!);
-    // Keep yōon with yōon, single kana with single kana for review mixing.
-    return item?.kind === 'kana' && focus?.kind === 'kana' ? (item.group === 'yoon') === (focus.group === 'yoon') : true;
+    // Keep yōon with yōon, single kana with single kana, and one script at a time for review mixing.
+    return item?.kind === 'kana' && focus?.kind === 'kana'
+      ? (item.group === 'yoon') === (focus.group === 'yoon') && item.moduleId === focus.moduleId
+      : true;
   });
+  // Katakana vocabulary lessons show katakana: the lesson's own script counts as known.
+  const knowledge = stats.knowledge;
   const count = lesson.type === 'review' ? 15 : Math.max(8, Math.min(mod?.quiz.lessonQuestionCount ?? 12, lesson.itemIds.length * 2 + 2));
   const questions = buildQuiz({
     focusItemIds: lesson.itemIds,
@@ -51,13 +58,14 @@ export async function prepareLessonQuiz(lessonId: string, now = Date.now()): Pro
     difficulty,
     focusShare: 1 - (mod?.quiz.reviewMixRatio ?? 0.25),
     now,
+    knowledge,
   });
   return { questions, romajiAssist: assist, difficulty };
 }
 
 interface ModeSpec {
   types?: QuestionType[];
-  source: 'kana' | 'words' | 'all';
+  source: 'kana' | 'words' | 'all' | 'katakana' | 'kanji';
   /** Fixed size; otherwise the learner's chosen session length is used. */
   count?: number;
   /** Only loanwords (★ words). */
@@ -74,6 +82,8 @@ const MODE_SPECS: Record<Exclude<PracticeMode, 'revision' | 'mistakes' | 'today'
   loanword: { types: ['decode'], source: 'words', loanwordsOnly: true },
   speed: { types: ['kana-to-romaji', 'romaji-to-kana'], source: 'kana' },
   perfect: { source: 'kana' },
+  katakana: { types: ['kana-to-romaji', 'romaji-to-kana'], source: 'katakana' },
+  kanji: { types: ['kanji-meaning', 'kanji-reading', 'meaning-kanji'], source: 'kanji' },
 };
 
 export async function preparePractice(mode: PracticeMode, opts: { romajiFree?: boolean } = {}, now = Date.now()): Promise<PreparedQuiz> {
@@ -90,7 +100,7 @@ export async function preparePractice(mode: PracticeMode, opts: { romajiFree?: b
     if (q.questions.length > 0 && !q.timeLimitMs) rememberRecent(profileId, q.questions.map((x) => x.itemId));
     return q;
   };
-  const common = { stats: stats.itemStats, difficulty, now, recentIds, retries: true } as const;
+  const common = { stats: stats.itemStats, difficulty, now, recentIds, retries: true, knowledge: stats.knowledge } as const;
 
   if (mode === 'today') {
     // Three stages: warm up on kana, read words (new and due first), then harder question types.
@@ -145,7 +155,7 @@ export async function preparePractice(mode: PracticeMode, opts: { romajiFree?: b
   }
 
   if (mode === 'mistakes') {
-    const learned = [...kana, ...learnedWords(stats)];
+    const learned = [...kana, ...learnedWords(stats), ...learnedKanji(stats)];
     const weak = learned.filter((id) => (stats.itemStats.get(id)?.incorrect ?? 0) > 0);
     if (weak.length === 0) {
       return { ...base, questions: [], unavailable: learned.length ? 'No mistakes recorded yet. Nice work! Mixed practice keeps you sharp.' : 'Pass a lesson first, then come back here to fix tricky characters.' };
@@ -156,7 +166,12 @@ export async function preparePractice(mode: PracticeMode, opts: { romajiFree?: b
 
   const spec = MODE_SPECS[mode];
   const allWords = spec.loanwordsOnly ? words.filter((id) => (getItem(id) as { loanword?: boolean } | undefined)?.loanword) : words;
-  const pool = spec.source === 'kana' ? kana : spec.source === 'words' ? allWords : [...kana, ...words];
+  const pool =
+    spec.source === 'kana' ? kana
+      : spec.source === 'katakana' ? learnedKatakana(stats)
+        : spec.source === 'kanji' ? learnedKanji(stats)
+          : spec.source === 'words' ? allWords
+            : [...kana, ...words, ...learnedKanji(stats)];
   const minimum = spec.source === 'words' ? 4 : 3;
   if (pool.length < minimum) {
     return {
@@ -165,7 +180,11 @@ export async function preparePractice(mode: PracticeMode, opts: { romajiFree?: b
       unavailable:
         spec.source === 'words'
           ? `Learn a few more characters first. ${spec.loanwordsOnly ? 'Loanwords' : 'Words'} unlock as soon as you can read every character in them (${allWords.length} so far).`
-          : 'Pass your first lesson to unlock this practice.',
+          : spec.source === 'katakana'
+            ? 'Pass your first katakana lesson to unlock this practice.'
+            : spec.source === 'kanji'
+              ? 'Pass your first kanji lesson to unlock this practice.'
+              : 'Pass your first lesson to unlock this practice.',
     };
   }
   const timed = mode === 'speed' || mode === 'perfect';

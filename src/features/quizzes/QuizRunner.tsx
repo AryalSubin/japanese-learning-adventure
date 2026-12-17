@@ -34,6 +34,9 @@ const QUESTION_LABEL: Record<QuizQuestion['type'], string> = {
   'meaning-to-word': 'Which word means this?',
   decode: 'You may know this word. What is it in English?',
   listen: 'Listen: which word did you hear?',
+  'kanji-meaning': 'What does this kanji mean?',
+  'kanji-reading': 'Which is a reading of this kanji?',
+  'meaning-kanji': 'Which kanji means this?',
 };
 
 const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
@@ -121,8 +124,9 @@ export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitM
 
   if (!q || !item) return null;
   const correctChoice = q.choices[q.correctIndex]!;
-  const isJapanesePrompt = q.type !== 'romaji-to-kana' && q.type !== 'meaning-to-word';
-  const japaneseChoices = q.type === 'romaji-to-kana' || q.type === 'meaning-to-word' || q.type === 'listen';
+  const isJapanesePrompt = q.type !== 'romaji-to-kana' && q.type !== 'meaning-to-word' && q.type !== 'meaning-kanji';
+  const japaneseChoices =
+    q.type === 'romaji-to-kana' || q.type === 'meaning-to-word' || q.type === 'listen' || q.type === 'meaning-kanji' || q.type === 'kanji-reading';
   const noVoice = speechStatus === 'unsupported' || speechStatus === 'no-japanese-voice';
   const cannotHear = settings.masterMute || noVoice;
   const showHintControl = q.type === 'word-to-meaning' && q.hint;
@@ -252,8 +256,16 @@ function explain(q: QuizQuestion, chosenItemId: string, correct: boolean, assist
     const confusion = chosen && chosen.kind === 'kana' ? `You picked ${chosen.kana} (${chosen.romaji}). ` : '';
     return `${confusion}${item.kana} is "${item.romaji}". ${tip}`;
   }
+  if (item.kind === 'kanji') {
+    const on = item.onyomi.map((r) => r.kana).join('、');
+    const kun = item.kunyomi.map((r) => r.kana + (r.okurigana ? `(${r.okurigana})` : '')).join('、');
+    const readings = [kun && `kun: ${kun}`, on && `on: ${on}`].filter(Boolean).join(' · ');
+    const wrong = !correct && chosen?.kind === 'kanji' && q.type !== 'kanji-reading' ? `${chosen.kana} means "${chosen.meaning}". ` : '';
+    return `${wrong}${item.kana} means "${item.meaning}" (${readings}). ${item.readingNote ?? ''}`.trim();
+  }
   const reading = assist === 'none' && q.type === 'word-to-meaning' ? '' : ` (${item.romaji})`;
-  const base = `${item.kana}${reading} means "${item.meaning}".`;
+  const shown = q.type === 'word-to-meaning' || q.type === 'reading' ? q.prompt : item.kana;
+  const base = `${shown}${shown !== item.kana ? ` 「${item.kana}」` : ''}${reading} means "${item.meaning}".`;
   if (correct) return item.note ? `${base} ${item.note}` : base;
   if (q.type === 'reading') {
     const chosenLabel = q.choices.find((c) => c.itemId === chosenItemId)?.label;

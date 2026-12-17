@@ -12,7 +12,13 @@ export type QuestionType =
   /** Loanword decoder: read a hiragana loanword and pick the English word (no romaji help). */
   | 'decode'
   /** Hear a word, choose how it is written. */
-  | 'listen';
+  | 'listen'
+  /** Show a kanji, choose its meaning. */
+  | 'kanji-meaning'
+  /** Show a kanji, choose one of its readings. */
+  | 'kanji-reading'
+  /** Show a meaning, choose the kanji. */
+  | 'meaning-kanji';
 
 export type PracticeMode =
   | 'recognition'
@@ -27,7 +33,9 @@ export type PracticeMode =
   | 'today'
   | 'garden'
   | 'loanword'
-  | 'listen';
+  | 'listen'
+  | 'katakana'
+  | 'kanji';
 
 export type QuizKind = 'lesson' | PracticeMode;
 

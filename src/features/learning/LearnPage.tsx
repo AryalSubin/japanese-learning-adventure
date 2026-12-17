@@ -6,7 +6,7 @@ import { Icon } from '../../components/shared/Icon';
 import { Loading, PageHeader, Seal } from '../../components/shared/Bits';
 import './learning.css';
 
-const TYPE_LABEL = { kana: 'Characters', rule: 'Pronunciation rule', vocab: 'Vocabulary', reading: 'Reading', review: 'Chapter review' } as const;
+const TYPE_LABEL = { kana: 'Characters', rule: 'Pronunciation rule', vocab: 'Vocabulary', reading: 'Reading', review: 'Chapter review', kanji: 'Kanji', grammar: 'Grammar' } as const;
 
 export default function LearnPage() {
   const completed = useCompletedLessons();

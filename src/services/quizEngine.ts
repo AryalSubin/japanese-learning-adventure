@@ -1,7 +1,9 @@
-import type { KanaItem, LearningItem, WordItem } from '../types/curriculum';
+import type { KanaItem, KanjiItem, LearningItem, WordItem } from '../types/curriculum';
 import type { QuestionType, QuizChoice, QuizQuestion, RomajiAssist } from '../types/quiz';
 import type { RomajiMode } from '../types/settings';
-import { getItem, requireItem } from '../curriculum/registry';
+import { getItem, kanaUnits, requireItem } from '../curriculum/registry';
+import { allReadings, primaryReading } from '../curriculum/kanji';
+import { isKanji, isKatakana } from '../utils/kana';
 import { itemWeight, type ItemStats } from './srs';
 import { shuffle, weightedPick, type Rng } from '../utils/random';
 
@@ -40,7 +42,35 @@ export interface BuildQuizOptions {
   idPrefix?: string;
   /** Attach a second-chance question to every question (asked again after a mistake). */
   retries?: boolean;
+  /** What the learner can read; decides whether words appear in katakana/kanji or in hiragana. */
+  knowledge?: ScriptKnowledge;
 }
+
+/** Characters the learner can read: kana units (incl. katakana, ッ, ー) and kanji. */
+export interface ScriptKnowledge {
+  chars: ReadonlySet<string>;
+  kanji: ReadonlySet<string>;
+}
+
+/**
+ * How a word should be shown to this learner. Words carry their natural
+ * spelling in `written` (パン, 猫, 食べる); a learner who can't read every
+ * katakana unit or kanji in it sees the hiragana form instead.
+ */
+export function wordSurface(word: WordItem, knowledge?: ScriptKnowledge): string {
+  if (!word.written) return word.kana;
+  if (!knowledge) return word.kana;
+  return canRead(word.written, knowledge) ? word.written : word.kana;
+}
+
+export function canRead(text: string, knowledge: ScriptKnowledge): boolean {
+  for (const ch of text) if (isKanji(ch) && !knowledge.kanji.has(ch)) return false;
+  const katakana = [...text].filter((ch) => isKatakana(ch) || ch === 'ー').join('');
+  if (!katakana) return true;
+  return kanaUnits(katakana).every((u) => knowledge.chars.has(u) || [...u].every((c) => knowledge.chars.has(c)));
+}
+
+const kanjiMeaningKey = (k: KanjiItem) => k.meaning.split(/[;,]/)[0]!.trim().toLowerCase();
 
 export function choiceCount(difficulty: Difficulty): number {
   return difficulty === 1 ? 3 : difficulty === 2 ? 4 : 5;
@@ -49,6 +79,7 @@ export function choiceCount(difficulty: Difficulty): number {
 /** Question types an item supports. */
 export function supportedTypes(item: LearningItem): QuestionType[] {
   if (item.kind === 'kana') return ['kana-to-romaji', 'romaji-to-kana'];
+  if (item.kind === 'kanji') return ['kanji-meaning', 'kanji-reading', 'meaning-kanji'];
   if (item.questionTypes) return [...item.questionTypes];
   const types: QuestionType[] = ['word-to-meaning', 'reading'];
   // Richer word practice: not for sentences, rule-practice words or punctuation.
@@ -201,7 +232,7 @@ function kanaChoices(item: KanaItem, type: QuestionType, distractorPool: readonl
   // Exclude anything that would also be a correct answer (じ/ぢ "ji", お/を "o", ず/づ "zu").
   const candidates = distractorPool
     .map(getItem)
-    .filter((c): c is KanaItem => c?.kind === 'kana' && c.id !== item.id && c.romaji !== item.romaji)
+    .filter((c): c is KanaItem => c?.kind === 'kana' && c.id !== item.id && c.romaji !== item.romaji && c.moduleId === item.moduleId)
     // Keep yōon with yōon and single kana with single kana so answers aren't guessable by length.
     .filter((c) => (c.group === 'yoon') === (item.group === 'yoon'));
   const unique = new Map<string, KanaItem>();
@@ -214,7 +245,33 @@ function kanaChoices(item: KanaItem, type: QuestionType, distractorPool: readonl
 const baseMeaning = (w: WordItem) => w.meaning.replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
 const sameAnswer = (a: WordItem, b: WordItem) => a.kana === b.kana || baseMeaning(a) === baseMeaning(b);
 
-function wordChoices(item: WordItem, type: QuestionType, distractorPool: readonly string[], difficulty: Difficulty, rng: Rng): QuizChoice[] {
+function kanjiChoices(item: KanjiItem, type: QuestionType, distractorPool: readonly string[], difficulty: Difficulty, rng: Rng): QuizChoice[] {
+  const needed = choiceCount(difficulty) - 1;
+  const others = distractorPool.map(getItem).filter((c): c is KanjiItem => c?.kind === 'kanji' && c.id !== item.id);
+  if (type === 'kanji-reading') {
+    const mine = new Set(allReadings(item));
+    const byReading = new Map<string, KanjiItem>();
+    for (const o of others) {
+      const label = primaryReading(o);
+      if (!mine.has(label) && !byReading.has(label)) byReading.set(label, o);
+    }
+    const picked = pickDistractors([...byReading.values()], (o) => (o.lookalikes?.includes(item.kana) || item.lookalikes?.includes(o.kana) ? 3 : 0), needed, difficulty, rng);
+    return [
+      { itemId: item.id, label: primaryReading(item) },
+      ...picked.map((o) => ({ itemId: o.id, label: primaryReading(o) })),
+    ];
+  }
+  const byMeaning = new Map<string, KanjiItem>();
+  for (const o of others) if (kanjiMeaningKey(o) !== kanjiMeaningKey(item) && !byMeaning.has(kanjiMeaningKey(o))) byMeaning.set(kanjiMeaningKey(o), o);
+  const similar = (o: KanjiItem) =>
+    (o.lookalikes?.includes(item.kana) || item.lookalikes?.includes(o.kana) ? 3 : 0) + (Math.abs(o.strokeCount - item.strokeCount) <= 1 ? 1 : 0);
+  const picked = pickDistractors([...byMeaning.values()], similar, needed, difficulty, rng);
+  const label = (k: KanjiItem) => (type === 'meaning-kanji' ? k.kana : k.meaning);
+  return [item, ...picked].map((k) => ({ itemId: k.id, label: label(k) }));
+}
+
+function wordChoices(item: WordItem, type: QuestionType, distractorPool: readonly string[], difficulty: Difficulty, rng: Rng, knowledge?: ScriptKnowledge): QuizChoice[] {
+  const surface = (w: WordItem) => wordSurface(w, knowledge);
   const needed = choiceCount(difficulty) - 1;
   const others = distractorPool
     .map(getItem)
@@ -240,7 +297,7 @@ function wordChoices(item: WordItem, type: QuestionType, distractorPool: readonl
   if (type === 'meaning-to-word' || type === 'listen') {
     const shared = (a: string, b: string) => [...new Set(a)].filter((ch) => b.includes(ch)).length;
     const byKana = new Map<string, WordItem>();
-    for (const o of others) if (!sameAnswer(o, item) && o.romaji !== item.romaji && !byKana.has(o.kana)) byKana.set(o.kana, o);
+    for (const o of others) if (!sameAnswer(o, item) && o.romaji !== item.romaji && !byKana.has(surface(o)) && surface(o) !== surface(item)) byKana.set(surface(o), o);
     const picked = pickDistractors(
       [...byKana.values()],
       (o) => (Math.abs(o.kana.length - item.kana.length) <= 1 ? 1 : 0) + (shared(o.kana, item.kana) >= 1 ? 1 : 0) + (o.kana[0] === item.kana[0] ? 1 : 0),
@@ -248,7 +305,7 @@ function wordChoices(item: WordItem, type: QuestionType, distractorPool: readonl
       difficulty,
       rng,
     );
-    return [item, ...picked].map((w) => ({ itemId: w.id, label: w.kana }));
+    return [item, ...picked].map((w) => ({ itemId: w.id, label: surface(w) }));
   }
 
   // word-to-meaning, decode
@@ -271,15 +328,26 @@ export function buildQuestion(
   difficulty: Difficulty,
   rng: Rng,
   index: number,
+  knowledge?: ScriptKnowledge,
 ): QuizQuestion {
   const raw = item.kind === 'kana'
     ? kanaChoices(item, type, distractorPool, difficulty, rng)
-    : wordChoices(item, type, distractorPool, difficulty, rng);
+    : item.kind === 'kanji'
+      ? kanjiChoices(item, type, distractorPool, difficulty, rng)
+      : wordChoices(item, type, distractorPool, difficulty, rng, knowledge);
   const choices = shuffle(raw, rng);
   const correctIndex = choices.findIndex((c) => c.itemId === item.id);
+  const shown = item.kind === 'word' ? wordSurface(item, knowledge) : item.kana;
   const prompt =
-    type === 'romaji-to-kana' ? item.romaji : type === 'meaning-to-word' && item.kind === 'word' ? item.meaning : type === 'listen' ? '' : item.kana;
-  const hint = type === 'word-to-meaning' ? item.romaji : undefined;
+    type === 'romaji-to-kana'
+      ? item.romaji
+      : (type === 'meaning-to-word' && item.kind === 'word') || (type === 'meaning-kanji' && item.kind === 'kanji')
+        ? item.meaning
+        : type === 'listen'
+          ? ''
+          : shown;
+  // Romaji hint for word meaning; for words shown in kanji, the kana reading is the first hint.
+  const hint = type !== 'word-to-meaning' ? undefined : shown !== item.kana ? `${item.kana} · ${item.romaji}` : item.romaji;
   return {
     id: `q${index}-${item.id}-${type}`,
     type,
@@ -295,6 +363,11 @@ const WORD_TYPE_WEIGHTS: Record<Difficulty, Partial<Record<QuestionType, number>
   1: { 'word-to-meaning': 3, reading: 2, 'meaning-to-word': 1, listen: 1, decode: 2 },
   2: { 'word-to-meaning': 2, reading: 2, 'meaning-to-word': 2, listen: 2, decode: 2 },
   3: { 'word-to-meaning': 1, reading: 2, 'meaning-to-word': 3, listen: 3, decode: 2 },
+};
+const KANJI_TYPE_WEIGHTS: Record<Difficulty, Partial<Record<QuestionType, number>>> = {
+  1: { 'kanji-meaning': 3, 'kanji-reading': 2, 'meaning-kanji': 1 },
+  2: { 'kanji-meaning': 2, 'kanji-reading': 2, 'meaning-kanji': 2 },
+  3: { 'kanji-meaning': 1, 'kanji-reading': 3, 'meaning-kanji': 2 },
 };
 
 /**
@@ -321,7 +394,7 @@ export function chooseType(
     return rng() < forwardShare ? supported[0]! : supported[1]!;
   }
   return weightedPick(
-    supported.map((t) => ({ value: t, weight: (WORD_TYPE_WEIGHTS[difficulty][t] ?? 1) * (t === last ? 0.4 : 1) })),
+    supported.map((t) => ({ value: t, weight: ((item.kind === 'kanji' ? KANJI_TYPE_WEIGHTS : WORD_TYPE_WEIGHTS)[difficulty][t] ?? 1) * (t === last ? 0.4 : 1) })),
     rng,
   )!;
 }
@@ -342,14 +415,14 @@ export function buildQuiz(opts: BuildQuizOptions): QuizQuestion[] {
     const item = requireItem(id);
     const type = chooseType(item, opts.types, opts.difficulty, rng, typesSoFar);
     typesSoFar.push(type);
-    const question = buildQuestion(item, type, distractorPool, opts.difficulty, rng, i);
+    const question = buildQuestion(item, type, distractorPool, opts.difficulty, rng, i, opts.knowledge);
     question.id = prefix + question.id;
     if (opts.retries) {
       // Second chance: a different question type when the item supports one.
       const others = opts.types ? supportedTypes(item).filter((t) => opts.types!.includes(t)) : supportedTypes(item);
       const alt = others.filter((t) => t !== type);
       const retryType = alt.length > 0 ? alt[Math.floor(rng() * alt.length)]! : type;
-      const retry = buildQuestion(item, retryType, distractorPool, opts.difficulty, rng, i);
+      const retry = buildQuestion(item, retryType, distractorPool, opts.difficulty, rng, i, opts.knowledge);
       question.retry = { ...retry, id: `${prefix}r-${retry.id}`, isRetry: true };
     }
     return question;

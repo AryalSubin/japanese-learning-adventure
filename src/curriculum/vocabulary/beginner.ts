@@ -1,4 +1,6 @@
 import { BOOK_WORDS } from './natureWords';
+import { EXTRA_WORDS } from './words';
+import { applyPatch } from './patches';
 import type { CurriculumModule, Lesson, WordCategory, WordItem } from '../../types/curriculum';
 
 /**
@@ -15,16 +17,17 @@ const word = (
   meaning: string,
   category: WordCategory,
   note?: string,
-): WordItem => ({
-  kind: 'word',
-  moduleId: 'vocabulary',
-  id: `word-${id}`,
-  kana,
-  romaji,
-  meaning,
-  category,
-  ...(note ? { note } : {}),
-});
+): WordItem =>
+  applyPatch({
+    kind: 'word',
+    moduleId: 'vocabulary',
+    id: `word-${id}`,
+    kana,
+    romaji,
+    meaning,
+    category,
+    ...(note ? { note } : {}),
+  });
 
 export const ANIMAL_WORDS: readonly WordItem[] = [
   word('neko', 'ねこ', 'neko', 'cat', 'animals'),
@@ -118,7 +121,13 @@ export const vocabularyModule: CurriculumModule = {
   id: 'vocabulary',
   title: 'Beginner vocabulary',
   description: 'Your first Japanese words, greetings and sentences, all written in hiragana.',
-  items: [...ANIMAL_WORDS, ...NATURE_WORDS, ...FOOD_WORDS, ...PEOPLE_WORDS, ...GREETING_WORDS, ...SENTENCES, ...BOOK_WORDS],
+  trackLabel: 'First words',
+  unlockAfter: ['ch4-mountain-of-echoes'],
+  items: [
+    ...ANIMAL_WORDS, ...NATURE_WORDS, ...FOOD_WORDS, ...PEOPLE_WORDS, ...GREETING_WORDS, ...SENTENCES,
+    ...BOOK_WORDS.map(applyPatch),
+    ...EXTRA_WORDS,
+  ],
   lessons,
   chapters: [
     {

@@ -1,10 +1,12 @@
 import type { Chapter, Lesson } from '../types/curriculum';
-import { CHAPTERS, LESSONS_IN_ORDER, getLesson } from '../curriculum/registry';
+import { CHAPTERS, LESSONS_IN_ORDER, MODULES, getChapter, getLesson } from '../curriculum/registry';
 
 /**
  * Course progression rules (pure):
- * - Chapter 1 is open from the start; each later chapter opens when every
- *   lesson of the previous chapter is completed.
+ * - Each module (hiragana, vocabulary, katakana, kanji, grammar) is its own
+ *   track. A track's first chapter opens when every chapter it lists in
+ *   `unlockAfter` is complete (or immediately when it lists none); each later
+ *   chapter of the track opens when the previous one is complete.
  * - Inside a chapter, lessons open one after another.
  * - Completed lessons always stay open for revisiting.
  * Coins and cosmetics never affect what can be learned.
@@ -18,11 +20,18 @@ export function isChapterComplete(chapter: Chapter, completed: ReadonlySet<strin
 
 export function computeChapterStates(completed: ReadonlySet<string>): Map<string, ChapterState> {
   const states = new Map<string, ChapterState>();
-  let previousComplete = true;
-  for (const chapter of CHAPTERS) {
-    const complete = isChapterComplete(chapter, completed);
-    states.set(chapter.id, complete ? 'completed' : previousComplete ? 'available' : 'locked');
-    previousComplete = complete;
+  const done = (id: string) => {
+    const c = getChapter(id);
+    return c ? isChapterComplete(c, completed) : true;
+  };
+  for (const mod of MODULES) {
+    let previousComplete = (mod.unlockAfter ?? []).every(done);
+    const chapters = CHAPTERS.filter((c) => c.moduleId === mod.id);
+    for (const chapter of chapters) {
+      const complete = isChapterComplete(chapter, completed);
+      states.set(chapter.id, complete ? 'completed' : previousComplete ? 'available' : 'locked');
+      previousComplete = complete;
+    }
   }
   return states;
 }
@@ -53,7 +62,23 @@ export function isLessonUnlocked(lessonId: string, completed: ReadonlySet<string
   return computeLessonStates(completed).get(lessonId) !== 'locked';
 }
 
-/** Chapter the learner is currently in (first not fully completed, or the last). */
+/** Chapter the learner is currently in (first open, not fully completed chapter, or the last). */
 export function currentChapter(completed: ReadonlySet<string>): Chapter {
-  return CHAPTERS.find((c) => !isChapterComplete(c, completed)) ?? CHAPTERS[CHAPTERS.length - 1]!;
+  const states = computeChapterStates(completed);
+  return CHAPTERS.find((c) => states.get(c.id) === 'available') ?? CHAPTERS[CHAPTERS.length - 1]!;
+}
+
+/** Recommended next lesson inside one track. */
+export function recommendedLessonIn(moduleId: string, completed: ReadonlySet<string>): Lesson | undefined {
+  const states = computeLessonStates(completed);
+  const ids = new Set(CHAPTERS.filter((c) => c.moduleId === moduleId).flatMap((c) => c.lessonIds));
+  return LESSONS_IN_ORDER.find((l) => ids.has(l.id) && states.get(l.id) === 'available');
+}
+
+/** Why a track is locked, as chapter titles to finish first. */
+export function trackPrerequisites(moduleId: string, completed: ReadonlySet<string>): Chapter[] {
+  const mod = MODULES.find((m) => m.id === moduleId);
+  return (mod?.unlockAfter ?? [])
+    .map((id) => getChapter(id))
+    .filter((c): c is Chapter => !!c && !isChapterComplete(c, completed));
 }

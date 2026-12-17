@@ -1,5 +1,6 @@
 import { progressRepository } from '../database/repositories/progressRepository';
-import { BASIC_KANA_IDS, KANA_ITEMS, WORD_ITEMS, getItem, kanaUnits } from '../curriculum/registry';
+import { BASIC_KANA_IDS, BASIC_KATAKANA_IDS, KANA_ITEMS, WORD_ITEMS, getItem, kanaUnits } from '../curriculum/registry';
+import type { ScriptKnowledge } from './quizEngine';
 import type { ItemStats } from './srs';
 import type { CharacterProgressRecord, ReviewItemRecord } from '../types/db';
 
@@ -9,9 +10,15 @@ import type { CharacterProgressRecord, ReviewItemRecord } from '../types/db';
  */
 export interface LearnerStats {
   learnedItemIds: Set<string>;
+  /** Hiragana characters learned (drives difficulty and romaji fading). */
   kanaLearned: number;
   basicKanaLearned: number;
+  katakanaLearned: number;
+  basicKatakanaLearned: number;
+  kanjiLearned: number;
   wordsLearned: number;
+  /** What the learner can read, for choosing how words are displayed. */
+  knowledge: ScriptKnowledge;
   /** Accuracy over the most recent quizzes, or null with no history. */
   recentAccuracy: number | null;
   /** Items in Leitner box 4 or 5. */
@@ -48,7 +55,22 @@ export function knownCharacters(learned: ReadonlySet<string>): Set<string> {
   }
   if (learned.has('rule-kitte')) chars.add('っ');
   if (learned.has('punct-chouonpu')) chars.add('ー');
+  if ([...learned].some((id) => id.startsWith('kt-rule-') && getItem(id)?.kana.includes('ッ'))) chars.add('ッ');
+  if ([...learned].some((id) => id.startsWith('kt-rule-') && getItem(id)?.kana.includes('ー'))) chars.add('ー');
   return chars;
+}
+
+export function knownKanji(learned: ReadonlySet<string>): Set<string> {
+  const out = new Set<string>();
+  for (const id of learned) {
+    const item = getItem(id);
+    if (item?.kind === 'kanji') out.add(item.kana);
+  }
+  return out;
+}
+
+export function scriptKnowledge(learned: ReadonlySet<string>): ScriptKnowledge {
+  return { chars: knownCharacters(learned), kanji: knownKanji(learned) };
 }
 
 export function readableWords(learned: ReadonlySet<string>): string[] {
@@ -66,15 +88,21 @@ export async function loadLearnerStats(profileId: string, now: number = Date.now
     progressRepository.recentQuizAttempts(profileId, 10),
   ]);
   const learnedItemIds = new Set(progress.filter((p) => p.learnedAt !== undefined).map((p) => p.itemId));
-  const kanaIds = new Set(KANA_ITEMS.map((k) => k.id));
+  const hiraIds = new Set(KANA_ITEMS.filter((k) => k.moduleId === 'hiragana').map((k) => k.id));
+  const kataIds = new Set(KANA_ITEMS.filter((k) => k.moduleId === 'katakana').map((k) => k.id));
+  const kindOf = (id: string) => getItem(id)?.kind;
   const answered = attempts.reduce((s, a) => s + a.total, 0);
   const correct = attempts.reduce((s, a) => s + a.correct, 0);
 
   return {
     learnedItemIds,
-    kanaLearned: [...learnedItemIds].filter((id) => kanaIds.has(id)).length,
+    kanaLearned: [...learnedItemIds].filter((id) => hiraIds.has(id)).length,
     basicKanaLearned: [...learnedItemIds].filter((id) => BASIC_KANA_IDS.has(id)).length,
-    wordsLearned: [...learnedItemIds].filter((id) => !kanaIds.has(id)).length,
+    katakanaLearned: [...learnedItemIds].filter((id) => kataIds.has(id)).length,
+    basicKatakanaLearned: [...learnedItemIds].filter((id) => BASIC_KATAKANA_IDS.has(id)).length,
+    kanjiLearned: [...learnedItemIds].filter((id) => kindOf(id) === 'kanji').length,
+    wordsLearned: [...learnedItemIds].filter((id) => kindOf(id) === 'word' && !id.startsWith('punct-')).length,
+    knowledge: scriptKnowledge(learnedItemIds),
     recentAccuracy: answered > 0 ? correct / answered : null,
     masteredItems: reviews.filter((r) => r.box >= 4).length,
     reviewsDue: reviews.filter((r) => r.dueAt <= now).length,

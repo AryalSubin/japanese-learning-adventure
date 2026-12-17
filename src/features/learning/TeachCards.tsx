@@ -14,11 +14,12 @@ import { shuffle } from '../../utils/random';
 import './learning.css';
 
 const GROUP_LABEL: Record<KanaItem['group'], string> = {
-  basic: 'Basic hiragana',
+  basic: 'Basic character',
   dakuten: 'Voiced (dakuten ゛)',
   handakuten: 'Half-voiced (handakuten ゜)',
   yoon: 'Combination (yōon)',
   small: 'Small character',
+  extended: 'Extended sound (foreign words)',
 };
 
 /** Speaks once when a teaching card appears, if the learner enabled auto-pronounce. */

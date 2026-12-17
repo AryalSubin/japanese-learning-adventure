@@ -258,6 +258,8 @@ export function labelForKind(kind: QuizResult['kind']): string {
     garden: 'Word garden',
     loanword: 'Loanword detective',
     listen: 'Listening',
+    katakana: 'Katakana practice',
+    kanji: 'Kanji practice',
   };
   return labels[kind];
 }

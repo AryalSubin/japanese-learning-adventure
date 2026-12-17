@@ -12,6 +12,8 @@ import {
 } from './registry';
 import { STROKE_DATA } from './hiragana/strokeData.generated';
 import type { ExampleWord } from '../types/curriculum';
+import { toHiragana } from '../utils/kana';
+import { BASIC_KATAKANA, DAKUTEN_KATAKANA, YOON_KATAKANA, EXTENDED_KATAKANA } from './katakana';
 
 /**
  * Independent reference table (written separately from the curriculum data)
@@ -35,11 +37,17 @@ const REFERENCE: Record<string, string> = {
   ぱ: 'pa', ぴ: 'pi', ぷ: 'pu', ぺ: 'pe', ぽ: 'po',
 };
 const SMALL_Y: Record<string, string> = { ゃ: 'a', ゅ: 'u', ょ: 'o' };
+/** Sounds that only exist in loanwords (written here in hiragana form). */
+const EXTENDED: Record<string, string> = {
+  ふぁ: 'fa', ふぃ: 'fi', ふぇ: 'fe', ふぉ: 'fo', てぃ: 'ti', でぃ: 'di', とぅ: 'tu', どぅ: 'du',
+  うぃ: 'wi', うぇ: 'we', うぉ: 'wo', いぇ: 'ye', しぇ: 'she', じぇ: 'je', ちぇ: 'che',
+  ゔぁ: 'va', ゔぃ: 'vi', ゔぇ: 've', ゔぉ: 'vo', ゔ: 'vu', つぁ: 'tsa',
+};
 
 /** Strict romanisation candidates (は/へ may be particles). */
 function romanizeCandidates(kana: string): string[] {
   let results = [''];
-  const chars = [...kana.replace(/[\s。、「」？！]/g, '')];
+  const chars = [...toHiragana(kana).replace(/[\s。、「」？！・]/g, '')];
   let geminate = false;
   for (let i = 0; i < chars.length; i++) {
     const ch = chars[i]!;
@@ -54,7 +62,12 @@ function romanizeCandidates(kana: string): string[] {
     }
     let options: string[];
     const next = chars[i + 1];
-    if (next && SMALL_Y[next]) {
+    if (next && EXTENDED[ch + next]) {
+      options = [EXTENDED[ch + next]!];
+      i++;
+    } else if (EXTENDED[ch]) {
+      options = [EXTENDED[ch]!];
+    } else if (next && SMALL_Y[next]) {
       const base = REFERENCE[ch];
       if (!base) throw new Error(`No reference for ${ch}`);
       const stem = base === 'shi' ? 'sh' : base === 'chi' ? 'ch' : base === 'ji' ? 'j' : base.slice(0, -1) + 'y';
@@ -94,10 +107,22 @@ describe('curriculum content', () => {
     expect(new Set(BASIC_HIRAGANA.map((k) => k.kana)).size).toBe(46);
   });
 
+  it('contains all 46 basic, 25 voiced and 33 yōon katakana, each matching its hiragana', () => {
+    expect(BASIC_KATAKANA).toHaveLength(46);
+    expect(DAKUTEN_KATAKANA).toHaveLength(25);
+    expect(YOON_KATAKANA).toHaveLength(33);
+    expect(EXTENDED_KATAKANA.length).toBeGreaterThanOrEqual(10);
+    for (const k of [...BASIC_KATAKANA, ...DAKUTEN_KATAKANA, ...YOON_KATAKANA]) {
+      const hira = KANA_ITEMS.find((h) => h.moduleId === 'hiragana' && h.kana === toHiragana(k.kana));
+      expect(hira, k.kana).toBeDefined();
+      expect(k.romaji, k.kana).toBe(hira!.romaji);
+    }
+  });
+
   it('romanises every kana item correctly (modified Hepburn)', () => {
     for (const item of KANA_ITEMS) {
-      if (item.group === 'yoon') expectReading(item.kana, item.romaji);
-      else expect(item.romaji, item.kana).toBe(REFERENCE[item.kana]);
+      if (item.group === 'yoon' || item.group === 'extended') expectReading(item.kana, item.romaji);
+      else expect(item.romaji, item.kana).toBe(REFERENCE[toHiragana(item.kana)]);
     }
   });
 
@@ -123,7 +148,8 @@ describe('curriculum content', () => {
       expect(lesson, `${item.kana} is taught in a lesson`).toBeDefined();
       const upTo = lessonOrderIndex(lesson!.id);
       const known = new Set<string>();
-      for (const l of LESSONS_IN_ORDER.slice(0, upTo + 1)) {
+      // Only lessons of the same script count as taught before this one.
+      for (const l of LESSONS_IN_ORDER.slice(0, upTo + 1).filter((l) => l.moduleId === item.moduleId)) {
         for (const id of l.itemIds) {
           const it = getItem(id);
           if (it?.kind === 'kana') for (const ch of it.kana) known.add(ch);
@@ -143,7 +169,10 @@ describe('curriculum content', () => {
       for (const id of lesson.itemIds) expect(getItem(id), `${lesson.id} → ${id}`).toBeDefined();
       expect(CHAPTERS.some((c) => c.lessonIds.includes(lesson.id))).toBe(true);
     }
-    expect(CHAPTERS.map((c) => c.order)).toEqual([1, 2, 3, 4, 5]);
+    const orders = CHAPTERS.map((c) => c.order);
+    expect(new Set(orders).size).toBe(orders.length);
+    // Existing hiragana and vocabulary chapters keep their places.
+    expect(CHAPTERS.filter((c) => c.moduleId === 'hiragana' || c.moduleId === 'vocabulary').map((c) => c.order)).toEqual([1, 2, 3, 4, 5]);
   });
 
   it('has reading distractors that differ from the correct reading', () => {
@@ -154,7 +183,7 @@ describe('curriculum content', () => {
 
   it('has stroke data for every single-character kana item', () => {
     for (const k of KANA_ITEMS) {
-      if ([...k.kana].length !== 1) continue;
+      if ([...k.kana].length !== 1 || k.kana === 'ヴ') continue;
       expect(STROKE_DATA[k.kana], k.kana).toBeDefined();
     }
     // Dakuten add exactly two strokes and handakuten one, to their base.

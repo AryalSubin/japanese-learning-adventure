@@ -1,13 +1,15 @@
-import type { Chapter, CurriculumModule, KanaItem, Lesson, LearningItem, WordItem } from '../types/curriculum';
+import type { Chapter, CurriculumModule, KanaItem, KanjiItem, Lesson, LearningItem, ModuleId, WordItem } from '../types/curriculum';
 import { hiraganaModule } from './hiragana';
 import { vocabularyModule } from './vocabulary/beginner';
+import { katakanaModule } from './katakana';
+import { kanjiModule } from './kanji';
 
 /**
  * Central lookup over all curriculum modules. Engines (quiz, revision,
  * progression, adventure) depend on this registry, never on a specific
  * module, so new modules (katakana, kanji…) only need to be added here.
  */
-export const MODULES: readonly CurriculumModule[] = [hiraganaModule, vocabularyModule];
+export const MODULES: readonly CurriculumModule[] = [hiraganaModule, vocabularyModule, katakanaModule, kanjiModule];
 
 const itemMap = new Map<string, LearningItem>();
 const lessonMap = new Map<string, Lesson>();
@@ -42,9 +44,28 @@ export const LESSONS_IN_ORDER: readonly Lesson[] = CHAPTERS.flatMap((c) =>
 export const ALL_ITEMS: readonly LearningItem[] = [...itemMap.values()];
 export const KANA_ITEMS: readonly KanaItem[] = ALL_ITEMS.filter((i): i is KanaItem => i.kind === 'kana');
 export const WORD_ITEMS: readonly WordItem[] = ALL_ITEMS.filter((i): i is WordItem => i.kind === 'word');
+export const KANJI_ITEMS: readonly KanjiItem[] = ALL_ITEMS.filter((i): i is KanjiItem => i.kind === 'kanji');
+/** The 46 basic hiragana: drives the hiragana mastery seal and achievements. */
 export const BASIC_KANA_IDS: ReadonlySet<string> = new Set(
-  KANA_ITEMS.filter((k) => k.group === 'basic').map((k) => k.id),
+  KANA_ITEMS.filter((k) => k.group === 'basic' && k.moduleId === 'hiragana').map((k) => k.id),
 );
+export const BASIC_KATAKANA_IDS: ReadonlySet<string> = new Set(
+  KANA_ITEMS.filter((k) => k.group === 'basic' && k.moduleId === 'katakana').map((k) => k.id),
+);
+
+// Link each kanji to the words written with it (simplest, most common words first).
+for (const k of KANJI_ITEMS) {
+  const words = WORD_ITEMS.filter((w) => w.written?.includes(k.kana) && w.category !== 'sentence')
+    .sort((a, b) => (a.written!.length - b.written!.length) || (Number(a.id.startsWith('nm-')) - Number(b.id.startsWith('nm-'))))
+    .slice(0, 8)
+    .map((w) => w.id);
+  (k as { wordIds: readonly string[] }).wordIds = words;
+}
+
+/** Chapters of one learning track, in order. */
+export function chaptersOf(moduleId: ModuleId): Chapter[] {
+  return CHAPTERS.filter((c) => c.moduleId === moduleId);
+}
 
 export function getItem(id: string): LearningItem | undefined {
   return itemMap.get(id);
@@ -94,13 +115,17 @@ export function lessonOrderIndex(lessonId: string): number {
 
 /** Looks up a kana item by its character, e.g. "か". */
 const kanaByChar = new Map(KANA_ITEMS.map((k) => [k.kana, k]));
+const kanjiByChar = new Map(KANJI_ITEMS.map((k) => [k.kana, k]));
+export function getKanjiByChar(ch: string): KanjiItem | undefined {
+  return kanjiByChar.get(ch);
+}
 export function getKanaByChar(ch: string): KanaItem | undefined {
   return kanaByChar.get(ch);
 }
 
 /** Splits a word into taught units, keeping combinations whole: びょういん → びょ, う, い, ん. */
 export function kanaUnits(kana: string): string[] {
-  return kana.replace(/[\s。、「」？！]/g, '').match(/.[ゃゅょ]?/gu) ?? [];
+  return kana.replace(/[\s。、「」？！]/g, '').match(/.[ゃゅょャュョァィゥェォ]?/gu) ?? [];
 }
 
 /**
@@ -109,7 +134,9 @@ export function kanaUnits(kana: string): string[] {
  * Method" page: new letters on one side, words you can now read on the other.
  */
 export function newlyReadableWords(lesson: Lesson): WordItem[] {
-  const kanaLessons = LESSONS_IN_ORDER.filter((l) => l.type === 'kana');
+  const mod = getModuleForLesson(lesson.id);
+  if (mod?.id !== 'hiragana') return [];
+  const kanaLessons = LESSONS_IN_ORDER.filter((l) => l.type === 'kana' && getModuleForLesson(l.id)?.id === 'hiragana');
   const idx = kanaLessons.findIndex((l) => l.id === lesson.id);
   if (idx < 0) return [];
   const charsThrough = (end: number) => {
