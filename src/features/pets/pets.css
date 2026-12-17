@@ -58,13 +58,22 @@
   font-size: var(--step--1);
   color: var(--text-soft);
 }
+/* Phones: the pet sits in the page flow below the controls, so it never
+   covers an answer button; its speech bubble opens to its left. */
 @media (max-width: 720px) {
   .pet-corner {
-    bottom: calc(76px + env(safe-area-inset-bottom));
+    position: relative;
+    right: auto;
+    bottom: auto;
+    justify-self: end;
+    display: flex;
+    align-items: flex-end;
+    gap: var(--s-2);
+    margin-top: var(--s-2);
   }
-  .pet-corner:not(.is-compact) .pet-corner-avatar svg {
-    width: 72px;
-    height: 72px;
+  .pet-corner .pet-corner-avatar svg {
+    width: 60px;
+    height: 60px;
   }
 }
 

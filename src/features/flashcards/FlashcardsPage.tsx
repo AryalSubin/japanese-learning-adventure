@@ -268,6 +268,8 @@ function FlashcardSession({
   const [queue, setQueue] = useState<Flashcard[]>(deck);
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
+  const [flipped, setFlipped] = useState(false);
+  const [nudge, setNudge] = useState(0);
   const [outcomes, setOutcomes] = useState<Map<string, Outcome>>(new Map());
   const [reviews, setReviews] = useState<FlashcardReview[]>([]);
   const [hinted, setHinted] = useState(false);
@@ -287,8 +289,11 @@ function FlashcardSession({
     shownAt.current = Date.now();
     setHinted(false);
     setTyped('');
-    setRevealed(false);
-    if (card?.front.kind === 'audio') void speak(card.speech);
+    // A card you go back to stays answered and shows its back.
+    const seen = card ? outcomes.has(card.id) : false;
+    setRevealed(seen);
+    setFlipped(seen);
+    if (card?.front.kind === 'audio' && !seen) void speak(card.speech);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card?.id]);
 
@@ -309,6 +314,7 @@ function FlashcardSession({
     setReviews((r) => [...r, review]);
     setOutcomes((m) => new Map(m).set(card.id, { grade, correct, ...extra }));
     setRevealed(true);
+    setFlipped(true);
     audioService.play(correct ? 'correct' : 'incorrect');
     react(correct ? 'happy' : 'sad', null, 1200);
     if (grade === 'again') {
@@ -335,6 +341,15 @@ function FlashcardSession({
     }
   };
 
+  /** Turns the card over. Before answering, only self-check cards can be turned. */
+  const flip = () => {
+    if (!card) return;
+    if (style === 'reveal' || answered) {
+      setFlipped((f) => !f);
+      setRevealed(true);
+    } else setNudge((n) => n + 1);
+  };
+
   const next = () => {
     if (index + 1 >= queue.length) {
       setDone(true);
@@ -348,17 +363,19 @@ function FlashcardSession({
     void save.run(reviews);
   };
 
-  // Keyboard: space/enter flips or continues; 1–4 grade (reveal) or choose.
+  // Keyboard: Space or F flips; Enter or → continues once answered; ← goes back; 1–4 grade or choose.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (done || !card) return;
-      if (e.target instanceof HTMLInputElement) return;
-      if ((e.key === ' ' || e.key === 'Enter') && style === 'reveal' && !revealed) {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === ' ' || e.key === 'f' || e.key === 'F') {
         e.preventDefault();
-        setRevealed(true);
-      } else if ((e.key === ' ' || e.key === 'Enter') && answered) {
+        flip();
+      } else if ((e.key === 'Enter' || e.key === 'ArrowRight') && answered) {
         e.preventDefault();
         next();
+      } else if (e.key === 'ArrowLeft' && index > 0) {
+        setIndex((i) => i - 1);
       } else if (/^[1-4]$/.test(e.key)) {
         const n = Number(e.key) - 1;
         if (style === 'reveal' && revealed && !answered) record(GRADES[n]!.grade, n > 0);
@@ -414,7 +431,6 @@ function FlashcardSession({
   }
   if (!card) return null;
 
-  const showBack = revealed || answered;
   const jpFront = card.front.kind === 'jp';
   const furigana = assist.furigana === 'none' ? 'none' : 'all';
 
@@ -443,164 +459,208 @@ function FlashcardSession({
       </div>
 
       <AnimatePresence mode="wait">
-        <motion.article
+        <motion.div
           key={card.id}
-          className={`fc-card ${showBack ? 'is-back' : ''}`}
-          initial={{ opacity: 0, rotateY: -8, y: 8 }}
-          animate={{ opacity: 1, rotateY: 0, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.22 }}
-          aria-live="polite"
+          className={`fc-stage ${queue.length - index > 1 ? 'has-stack' : ''}`}
+          initial={{ opacity: 0, x: 40, rotate: 2 }}
+          animate={{ opacity: 1, x: 0, rotate: 0 }}
+          exit={{ opacity: 0, x: -60, rotate: -3 }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
         >
-          <p className="quiz-label">{frontLabel(card)}</p>
-          <div className="fc-front">
-            {card.front.kind === 'jp' && (
-              <span className="fc-front-jp" lang="ja">
-                {card.front.reading && furigana !== 'none' && card.mode !== 'kanji' ? (
-                  <Jp text={`${card.front.text}|${card.front.reading}`} furigana={assist.furigana === 'unknown' ? 'unknown' : 'all'} knownKanji={knowledge.kanji} spaced={false} />
-                ) : (
-                  card.front.text
+          <div
+            className={`fc-flipper ${flipped ? 'is-flipped' : ''}`}
+            onClick={(e) => {
+              // Taps on buttons inside the card (audio, hints) don't turn it.
+              if ((e.target as HTMLElement).closest('button, a, input')) return;
+              flip();
+            }}
+          >
+            <section className={`fc-face fc-face-front fc-kind-${card.front.kind}`} aria-hidden={flipped} inert={flipped} aria-label="Front of the card">
+              <header className="fc-face-head">
+                <span className="fc-tag">{MODE_TAG[card.mode]}</span>
+                <span className="fc-count">
+                  {index + 1}
+                  <span aria-hidden="true">/</span>
+                  {queue.length}
+                </span>
+              </header>
+              <p className="fc-question">{frontLabel(card)}</p>
+              <motion.div key={nudge} className="fc-front" animate={nudge ? { x: [0, -8, 8, -5, 5, 0] } : {}} transition={{ duration: 0.35 }}>
+                {card.front.kind === 'jp' && (
+                  <span className={`fc-front-jp ${card.mode === 'kanji' ? 'is-kanji' : ''} ${card.front.text.length > 6 ? 'is-long' : ''}`} lang="ja">
+                    {card.front.reading && furigana !== 'none' && card.mode !== 'kanji' ? (
+                      <Jp text={`${card.front.text}|${card.front.reading}`} furigana={assist.furigana === 'unknown' ? 'unknown' : 'all'} knownKanji={knowledge.kanji} spaced={false} />
+                    ) : (
+                      card.front.text
+                    )}
+                  </span>
                 )}
-              </span>
-            )}
-            {card.front.kind === 'en' && <span className="fc-front-en">{card.front.text}</span>}
-            {card.front.kind === 'romaji' && <span className="fc-front-romaji romaji">{card.front.text}</span>}
-            {card.front.kind === 'audio' && (
-              <span className="fc-front-audio">
-                <SpeakButton text={card.speech} label="Play the word again" />
-                <span className="small text-soft">Listen, then answer</span>
-              </span>
-            )}
-            {jpFront && card.mode !== 'kanji' && <SpeakButton text={card.speech} size="sm" label="Play pronunciation" />}
+                {card.front.kind === 'en' && <span className="fc-front-en">{card.front.text}</span>}
+                {card.front.kind === 'romaji' && <span className="fc-front-romaji romaji">{card.front.text}</span>}
+                {card.front.kind === 'audio' && (
+                  <span className="fc-front-audio">
+                    <SpeakButton text={card.speech} label="Play the word again" />
+                    <span className="small text-soft">Listen, then answer</span>
+                  </span>
+                )}
+              </motion.div>
+              <footer className="fc-face-foot">
+                {jpFront && card.mode !== 'kanji' && <SpeakButton text={card.speech} size="sm" label="Play pronunciation" />}
+                {jpFront && card.mode !== 'kanji' && assist.romaji !== 'hide' && !answered && (
+                  hinted ? (
+                    <span className="romaji fc-hint">{card.back.romaji}</span>
+                  ) : (
+                    <button type="button" className="romaji-reveal" onClick={() => setHinted(true)}>
+                      romaji hint
+                    </button>
+                  )
+                )}
+                <span className="fc-flip-hint" aria-hidden="true">
+                  {style === 'reveal' || answered ? (
+                    <>
+                      <Icon name="replay" size={14} /> Tap to flip
+                    </>
+                  ) : style === 'choose' ? (
+                    'Pick an answer below'
+                  ) : (
+                    'Type your answer below'
+                  )}
+                </span>
+              </footer>
+            </section>
+
+            <section className={`fc-face fc-face-back ${answered ? (outcome!.correct ? 'is-right' : 'is-wrong') : ''}`} aria-hidden={!flipped} inert={!flipped} aria-label="Back of the card">
+              {revealed && <CardBackView card={card} correct={answered && style !== 'reveal' ? outcome!.correct : undefined} typed={outcome?.typed} />}
+            </section>
           </div>
+        </motion.div>
+      </AnimatePresence>
 
-          {jpFront && !showBack && card.mode !== 'kanji' && assist.romaji !== 'hide' && (
-            hinted ? (
-              <p className="romaji fc-hint">{card.back.romaji}</p>
-            ) : (
-              <button type="button" className="romaji-reveal" onClick={() => setHinted(true)}>
-                Show romaji hint
-              </button>
-            )
-          )}
-
-          {style === 'choose' && (
-            <div className={`quiz-choices ${card.front.kind !== 'jp' ? 'kana-choices' : ''}`} role="group" aria-label="Answers">
-              {card.choices.map((c, i) => {
-                const status = answered ? (i === card.correctIndex ? 'correct' : i === outcome?.chosen ? 'wrong' : 'dim') : '';
-                return (
-                  <button
-                    key={c + i}
-                    type="button"
-                    className={`choice ${status}`}
-                    disabled={answered}
-                    onClick={() => choose(i)}
-                    aria-label={`${i + 1}: ${c}${status === 'correct' ? ' (correct answer)' : status === 'wrong' ? ' (your answer, incorrect)' : ''}`}
-                  >
-                    <span className="choice-key" aria-hidden="true">{i + 1}</span>
-                    <span className={card.front.kind !== 'jp' ? 'kana' : ''} lang={card.front.kind !== 'jp' ? 'ja' : undefined}>{c}</span>
-                    {status === 'correct' && <Icon name="check" className="choice-mark" />}
-                    {status === 'wrong' && <Icon name="x" className="choice-mark" />}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {style === 'type' && (
-            <form
-              className="fc-type"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (answered) next();
-                else checkTypedAnswer();
-              }}
-            >
-              <label className="small text-soft" htmlFor={`type-${card.id}`}>
-                {card.typePrompt}
-              </label>
-              <div className="row">
-                <input
-                  id={`type-${card.id}`}
-                  className={`input fc-input ${answered ? (outcome?.correct ? 'is-correct' : 'is-wrong') : ''}`}
-                  value={typed}
-                  onChange={(e) => setTyped(e.target.value)}
-                  readOnly={answered}
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  lang={card.typeLanguage === 'ja' ? 'ja' : 'en'}
-                  autoFocus
-                />
-                {!answered && (
-                  <button type="submit" className="btn btn-primary" disabled={!typed.trim()}>
-                    Check
-                  </button>
-                )}
-              </div>
-              {!answered && (
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => record('again', false, { typed: '' })}>
-                  I don’t know
-                </button>
-              )}
-            </form>
-          )}
-
-          {style === 'reveal' && !showBack && (
-            <button type="button" className="btn btn-primary btn-lg fc-flip" onClick={() => setRevealed(true)}>
-              Show answer
-            </button>
-          )}
-
-          {showBack && <CardBackView card={card} correct={answered ? outcome!.correct : undefined} typed={outcome?.typed} />}
-
-          {style === 'reveal' && revealed && !answered && (
+      <div className="fc-controls">
+        {style === 'reveal' && !answered && (
+          revealed ? (
             <div className="fc-grades" role="group" aria-label="How well did you know it?">
               <p className="small text-soft">How well did you know it?</p>
               <div className="fc-grade-row">
                 {GRADES.map((g, i) => (
-                  <button key={g.grade} type="button" className={`btn fc-grade fc-grade-${g.grade}`} onClick={() => record(g.grade, i > 0)}>
+                  <button key={g.grade} type="button" className={`fc-grade fc-grade-${g.grade}`} onClick={() => record(g.grade, i > 0)}>
+                    <span className="fc-grade-key" aria-hidden="true">{g.key}</span>
                     <strong>{g.label}</strong>
                     <span className="small">{g.hint}</span>
                   </button>
                 ))}
               </div>
             </div>
-          )}
-
-          {answered && (
-            <div className="fc-after">
-              {style !== 'reveal' && outcome!.correct && outcome!.grade !== 'again' && (
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => regrade('again')}>
-                  I guessed — keep practising it
-                </button>
-              )}
-              {style !== 'reveal' && outcome!.correct && outcome!.grade === 'good' && (
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => regrade('easy')}>
-                  That was easy
-                </button>
-              )}
-              <div className="row" style={{ marginLeft: 'auto' }}>
-                <button type="button" className="btn btn-ghost" onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0}>
-                  <Icon name="arrowLeft" size={16} /> Previous
-                </button>
-                <button type="button" className="btn btn-primary" onClick={next} autoFocus={style !== 'type'}>
-                  {index + 1 >= queue.length ? 'Finish' : 'Next'} <Icon name="arrowRight" size={16} />
-                </button>
-              </div>
-            </div>
-          )}
-          {!answered && index > 0 && (
-            <button type="button" className="btn btn-ghost btn-sm fc-prev" onClick={() => setIndex((i) => i - 1)}>
-              <Icon name="arrowLeft" size={14} /> Previous card
+          ) : (
+            <button type="button" className="btn btn-primary btn-lg fc-flip" onClick={flip}>
+              <Icon name="replay" size={18} /> Flip card
             </button>
-          )}
-        </motion.article>
-      </AnimatePresence>
+          )
+        )}
+
+        {style === 'choose' && (
+          <div className={`quiz-choices fc-choices ${card.front.kind !== 'jp' ? 'kana-choices' : ''}`} role="group" aria-label="Answers">
+            {card.choices.map((c, i) => {
+              const status = answered ? (i === card.correctIndex ? 'correct' : i === outcome?.chosen ? 'wrong' : 'dim') : '';
+              return (
+                <button
+                  key={c + i}
+                  type="button"
+                  className={`choice ${status}`}
+                  disabled={answered}
+                  onClick={() => choose(i)}
+                  aria-label={`${i + 1}: ${c}${status === 'correct' ? ' (correct answer)' : status === 'wrong' ? ' (your answer, incorrect)' : ''}`}
+                >
+                  <span className="choice-key" aria-hidden="true">{i + 1}</span>
+                  <span className={card.front.kind !== 'jp' ? 'kana' : ''} lang={card.front.kind !== 'jp' ? 'ja' : undefined}>{c}</span>
+                  {status === 'correct' && <Icon name="check" className="choice-mark" />}
+                  {status === 'wrong' && <Icon name="x" className="choice-mark" />}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {style === 'type' && !answered && (
+          <form
+            className="fc-type"
+            onSubmit={(e) => {
+              e.preventDefault();
+              checkTypedAnswer();
+            }}
+          >
+            <label className="small text-soft" htmlFor={`type-${card.id}`}>
+              {card.typePrompt}
+            </label>
+            <div className="row">
+              <input
+                id={`type-${card.id}`}
+                className="input fc-input"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                lang={card.typeLanguage === 'ja' ? 'ja' : 'en'}
+                autoFocus
+              />
+              <button type="submit" className="btn btn-primary" disabled={!typed.trim()}>
+                Check
+              </button>
+            </div>
+            <button type="button" className="btn btn-ghost btn-sm" style={{ justifySelf: 'start' }} onClick={() => record('again', false, { typed: '' })}>
+              I don’t know
+            </button>
+          </form>
+        )}
+
+        {answered && (
+          <div className="fc-after">
+            {style !== 'reveal' && outcome!.correct && outcome!.grade !== 'again' && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => regrade('again')}>
+                I guessed — keep practising it
+              </button>
+            )}
+            {style !== 'reveal' && outcome!.correct && outcome!.grade === 'good' && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => regrade('easy')}>
+                That was easy
+              </button>
+            )}
+            <div className="row fc-nav">
+              <button type="button" className="btn btn-ghost" onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0}>
+                <Icon name="arrowLeft" size={16} /> Previous
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={flip}>
+                <Icon name="replay" size={16} /> Flip
+              </button>
+              <button type="button" className="btn btn-primary" onClick={next} autoFocus>
+                {index + 1 >= queue.length ? 'Finish' : 'Next'} <Icon name="arrowRight" size={16} />
+              </button>
+            </div>
+          </div>
+        )}
+        {!answered && index > 0 && (
+          <button type="button" className="btn btn-ghost btn-sm fc-prev" onClick={() => setIndex((i) => i - 1)}>
+            <Icon name="arrowLeft" size={14} /> Previous card
+          </button>
+        )}
+        <p className="fc-keys small text-faint" aria-hidden="true">
+          Keys: Space flips · 1–4 answer · Enter next · ← back
+        </p>
+      </div>
       <PetCorner context="flashcards" />
     </div>
   );
 }
+
+const MODE_TAG: Record<Flashcard['mode'], string> = {
+  'jp-meaning': 'いみ · Meaning',
+  'en-jp': 'にほんご · Japanese',
+  'romaji-jp': 'もじ · Spelling',
+  katakana: 'カタカナ · Katakana',
+  kanji: 'かんじ · Kanji',
+  listening: 'きく · Listening',
+};
 
 function frontLabel(card: Flashcard): string {
   switch (card.mode) {
@@ -621,27 +681,34 @@ function frontLabel(card: Flashcard): string {
 function CardBackView({ card, correct, typed }: { card: Flashcard; correct: boolean | undefined; typed: string | undefined }) {
   const { assist, knowledge } = useReading();
   const b = card.back;
+  const readings = card.mode === 'kanji' && b.reading ? b.reading.split('・') : [];
   return (
-    <div className={`fc-back ${correct === false ? 'is-wrong' : correct ? 'is-right' : ''}`} role="status">
+    <div className="fc-back" role="status">
       {correct !== undefined && (
-        <p className="fc-verdict">
-          <Icon name={correct ? 'check' : 'x'} size={18} /> {correct ? 'Correct' : typed ? `Not quite — you wrote “${typed}”` : 'Here is the answer'}
+        <p className={`fc-verdict ${correct ? 'is-right' : 'is-wrong'}`}>
+          <Icon name={correct ? 'check' : 'x'} size={18} /> {correct ? 'Correct' : typed ? `Not quite — you wrote “${typed}”` : typed === '' ? 'Here is the answer' : 'Not quite'}
         </p>
       )}
       <div className="fc-back-main">
-        <span className="fc-back-jp" lang="ja">
+        <span className={`fc-back-jp ${card.mode === 'kanji' ? 'is-kanji' : ''}`} lang="ja">
           {b.reading && card.mode !== 'kanji' ? <Jp text={`${b.jp}|${b.reading}`} furigana="all" spaced={false} /> : b.jp}
-        </span>
-        <span className="fc-back-info">
-          {card.mode === 'kanji' && b.reading && <span lang="ja" className="kana">{b.reading}</span>}
-          <span className="romaji">{b.romaji}</span>
-          <strong>{b.meaning}</strong>
         </span>
         <SpeakButton text={card.speech} size="sm" label="Play pronunciation" />
       </div>
-      {b.note && <p className="small text-soft">{b.note}</p>}
+      <p className="fc-back-meaning">{b.meaning}</p>
+      <p className="fc-back-reading">
+        {readings.length > 0 ? (
+          readings.map((r) => (
+            <span key={r} className="fc-reading-chip" lang="ja">
+              {r}
+            </span>
+          ))
+        ) : null}
+        <span className="romaji">{b.romaji}</span>
+      </p>
+      {b.note && <p className="small text-soft fc-back-note">{b.note}</p>}
       {b.example && (
-        <div className="word-example sunk">
+        <div className="fc-example">
           <JpSentence text={b.example.ja} en={b.example.en} romaji={assist.romaji === 'show' ? 'show' : 'tap'} translation="show" furigana={assist.furigana === 'none' ? 'unknown' : assist.furigana} knownKanji={knowledge.kanji} spaced={assist.spaced} size="sm" />
         </div>
       )}
