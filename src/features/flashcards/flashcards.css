@@ -104,84 +104,195 @@
   max-width: 680px;
   margin: 0 auto;
   width: 100%;
+  /* The fanned cards behind may poke past the edge on narrow phones. */
+  overflow-x: clip;
+  overflow-clip-margin: 6px;
 }
 
-/* The card sits on a small stack of the cards still to come. */
+/*
+ * The card is a 単語カード from a tango-chō: a white index card with a
+ * punched hole, hanging on a metal ring with the rest of the deck fanned
+ * behind it. The back of each mode is a different pastel, like a coloured
+ * pack. It turns over top-to-bottom while the ring stays put.
+ */
 .fc-stage {
+  --hole-x: 30px;
+  --hole-y: 18px;
+  --card-tint: #f7dde3;
+  --card-tint-ink: #9b3b52;
+  --ring-room: 30px;
   position: relative;
-  perspective: 1600px;
-  padding-bottom: 10px;
+  perspective: 1800px;
+  padding-top: var(--ring-room);
 }
+.fc-stage:has(.fc-tint-en-jp),
+.fc-stage:has(.fc-tint-listening) {
+  --card-tint: #dce8f2;
+  --card-tint-ink: #2f4a6d;
+}
+.fc-stage:has(.fc-tint-romaji-jp) {
+  --card-tint: #f6e9c6;
+  --card-tint-ink: #7a5d12;
+}
+.fc-stage:has(.fc-tint-katakana) {
+  --card-tint: #e2eed2;
+  --card-tint-ink: #3f5729;
+}
+.fc-stage:has(.fc-tint-kanji) {
+  --card-tint: #ece5f3;
+  --card-tint-ink: #574070;
+}
+
+/* The rest of the deck, hanging from the same ring. */
 .fc-stage.has-stack::before,
 .fc-stage.has-stack::after {
   content: '';
   position: absolute;
-  inset: 0 0 10px;
-  border-radius: var(--r-panel);
-  background: var(--paper);
+  inset: var(--ring-room) 0 0;
+  border-radius: 14px;
   border: 1px solid var(--line);
+  transform-origin: var(--hole-x) var(--hole-y);
   z-index: 0;
 }
 .fc-stage.has-stack::before {
-  transform: translateY(10px) scale(0.94);
-  opacity: 0.55;
+  background: var(--card-tint);
+  transform: rotate(-4.5deg);
+  box-shadow: 0 10px 24px -18px rgb(42 38 34 / 0.6);
 }
 .fc-stage.has-stack::after {
-  transform: translateY(5px) scale(0.97);
-  opacity: 0.85;
+  background: #fffdf7;
+  transform: rotate(2.2deg);
 }
 
 .fc-flipper {
   position: relative;
-  z-index: 1;
   display: grid;
   min-height: clamp(300px, 46vh, 420px);
   transform-style: preserve-3d;
-  transition: transform 0.6s cubic-bezier(0.3, 1.25, 0.45, 1);
+  transition: transform 0.65s cubic-bezier(0.34, 1.3, 0.5, 1);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 .fc-flipper.is-flipped {
-  transform: rotateY(180deg);
+  transform: rotateX(-180deg);
 }
 @media (prefers-reduced-motion: reduce) {
   .fc-flipper {
     transition: none;
   }
 }
+
+/* The card can be swiped once its answer shows. */
+.fc-swipe {
+  position: relative;
+  z-index: 2;
+  perspective: 1800px;
+  touch-action: pan-y;
+}
+.fc-swipe.can-swipe {
+  cursor: grab;
+}
+.fc-swipe.can-swipe:active {
+  cursor: grabbing;
+}
+/* While dragging, a stamp says which grade the card will get. */
+.fc-swipe-label {
+  position: absolute;
+  z-index: 3;
+  top: 22px;
+  display: grid;
+  justify-items: center;
+  padding: 4px 14px 6px;
+  border: 3px solid currentColor;
+  border-radius: 10px;
+  background: rgb(255 253 247 / 0.9);
+  font-weight: 800;
+  font-size: var(--step-0);
+  line-height: 1.2;
+  pointer-events: none;
+}
+.fc-swipe-label [lang='ja'] {
+  font-family: var(--font-kana);
+  font-size: var(--step-1);
+  font-weight: 600;
+}
+.fc-swipe-label.is-knew {
+  left: 80px;
+  color: var(--matcha);
+  transform: rotate(-10deg);
+}
+.fc-swipe-label.is-again {
+  right: 28px;
+  color: var(--shu);
+  transform: rotate(9deg);
+}
+
 /* Both faces share one grid cell, so the card is as tall as its taller side. */
 .fc-face {
+  position: relative;
   grid-area: 1 / 1;
   display: grid;
   grid-template-rows: auto auto 1fr auto;
   gap: var(--s-3);
-  padding: var(--s-5) var(--s-6);
-  border-radius: var(--r-panel);
-  background:
-    radial-gradient(120% 80% at 100% 0%, rgb(237 182 196 / 0.16), transparent 60%),
-    linear-gradient(var(--paper), var(--paper));
-  border: 1px solid var(--line);
-  box-shadow: 0 1px 0 rgb(42 38 34 / 0.04), 0 18px 40px -22px rgb(42 38 34 / 0.45);
+  padding: var(--s-4) var(--s-6) var(--s-4);
+  border-radius: 14px;
+  border: 1px solid rgb(42 38 34 / 0.1);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.8) inset, 0 20px 36px -24px rgb(42 38 34 / 0.55);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   min-width: 0;
   overflow: hidden;
 }
+/* Front: a ruled white index card. */
+.fc-face-front {
+  background:
+    linear-gradient(transparent calc(3.6rem - 1px), rgb(195 53 43 / 0.28) calc(3.6rem - 1px), rgb(195 53 43 / 0.28) 3.6rem, transparent 3.6rem) no-repeat,
+    repeating-linear-gradient(transparent 0 calc(2.4rem - 1px), rgb(47 74 109 / 0.09) calc(2.4rem - 1px) 2.4rem) 0 3.6rem / 100% calc(100% - 3.6rem) no-repeat,
+    #fffdf7;
+}
+/* Back: the pastel side. */
 .fc-face-back {
-  transform: rotateY(180deg);
+  transform: rotateX(180deg);
   grid-template-rows: auto;
   align-content: start;
-  background: var(--paper);
-  border-top: 6px solid var(--kin);
-}
-.fc-face-back.is-right {
-  border-top-color: var(--correct);
-}
-.fc-face-back.is-wrong {
-  border-top-color: var(--wrong);
+  background:
+    radial-gradient(90% 60% at 50% 0%, rgb(255 255 255 / 0.55), transparent 70%),
+    var(--card-tint);
 }
 .fc-flipper:hover .fc-face-front {
-  box-shadow: 0 1px 0 rgb(42 38 34 / 0.04), 0 22px 46px -22px rgb(42 38 34 / 0.55);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.8) inset, 0 24px 40px -24px rgb(42 38 34 / 0.65);
+}
+
+/* The punched hole and the ring through it. The ring sits outside the
+   flipping card, so it stays still while the card turns. */
+.fc-hole {
+  position: absolute;
+  left: calc(var(--hole-x) - 6px);
+  top: calc(var(--hole-y) - 6px);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #d9d2c4;
+  box-shadow: inset 0 2px 2px rgb(42 38 34 / 0.45), 0 0 0 1px rgb(42 38 34 / 0.12);
+}
+/* Ring radius 22px, its centre 4px above the card's top edge, so its lowest
+   point (y 52 in the 60px box) lands in the hole. */
+.fc-ring {
+  position: absolute;
+  width: 60px;
+  height: 60px;
+  left: calc(var(--hole-x) - 30px);
+  top: calc(var(--ring-room) + var(--hole-y) - 52px);
+  pointer-events: none;
+  overflow: visible;
+}
+.fc-ring-back {
+  z-index: 1;
+  filter: drop-shadow(0 1px 1px rgb(42 38 34 / 0.3));
+}
+.fc-ring-front {
+  z-index: 3;
+  filter: drop-shadow(0 2px 1.5px rgb(42 38 34 / 0.4));
 }
 
 .fc-face-head {
@@ -189,29 +300,46 @@
   justify-content: space-between;
   align-items: center;
   gap: var(--s-2);
+  padding-left: 32px;
+  min-height: 2.4rem;
 }
+/* A card-index tab in the colour of the card's back. */
 .fc-tag {
-  font-size: var(--step--1);
-  font-weight: 700;
-  color: var(--shu-deep);
-  background: var(--shu-soft);
-  border-radius: var(--r-pill);
-  padding: 2px 10px;
-}
-.fc-count {
-  font-size: var(--step--1);
-  font-weight: 700;
-  color: var(--text-faint);
-  font-variant-numeric: tabular-nums;
   display: inline-flex;
-  gap: 2px;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 12px 4px;
+  border-radius: 8px 8px 8px 2px;
+  background: var(--card-tint);
+  color: var(--card-tint-ink);
+  font-weight: 700;
+}
+.fc-tag [lang='ja'] {
+  font-family: var(--font-kana);
+  font-size: var(--step-0);
+}
+.fc-tag-en {
+  font-size: var(--step--1);
+  font-weight: 600;
+  opacity: 0.8;
+}
+/* Handwritten card number, the way students number their cards. */
+.fc-count {
+  font-family: var(--font-kana);
+  font-size: var(--step-1);
+  color: var(--sumi-soft);
+  font-variant-numeric: tabular-nums;
+}
+.fc-count small {
+  font-size: var(--step--1);
+  color: var(--text-faint);
 }
 .fc-question {
   margin: 0;
+  max-width: none;
   text-align: center;
   color: var(--text-soft);
   font-size: var(--step--1);
-  letter-spacing: 0.02em;
 }
 .fc-front {
   display: flex;
@@ -225,6 +353,7 @@
   font-family: var(--font-kana);
   font-size: clamp(2.8rem, 11vw, 4.8rem);
   line-height: 1.45;
+  color: var(--sumi);
   overflow-wrap: anywhere;
 }
 .fc-front-jp.is-long {
@@ -274,11 +403,50 @@
   color: var(--text-faint);
 }
 
+/* The teacher's red mark, stamped when you answer. */
+.fc-stamp {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  display: grid;
+  justify-items: center;
+  color: var(--shu);
+  transform: rotate(-8deg);
+  pointer-events: none;
+}
+.fc-stamp svg {
+  width: 64px;
+  height: 64px;
+  stroke: currentColor;
+}
+.fc-stamp-word {
+  font-family: var(--font-kana);
+  font-size: var(--step--1);
+  font-weight: 600;
+  margin-top: -6px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fc-flipper.is-flipped .fc-stamp {
+    animation: fc-stamp 0.42s 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  }
+}
+@keyframes fc-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-20deg) scale(1.6);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-8deg) scale(1);
+  }
+}
+
 /* Back */
 .fc-back {
   display: grid;
   gap: var(--s-2);
   align-content: start;
+  padding-top: var(--s-5);
 }
 .fc-verdict {
   display: flex;
@@ -286,17 +454,11 @@
   gap: var(--s-2);
   font-weight: 700;
   margin: 0;
-  padding: var(--s-2) var(--s-3);
-  border-radius: var(--r-control);
-  justify-self: start;
+  justify-self: center;
+  color: var(--shu-deep);
 }
 .fc-verdict.is-right {
-  background: var(--correct-soft);
-  color: var(--matcha-deep);
-}
-.fc-verdict.is-wrong {
-  background: var(--wrong-soft);
-  color: var(--shu-deep);
+  display: none; /* the まる stamp says it */
 }
 .fc-back-main {
   display: flex;
@@ -307,7 +469,7 @@
 }
 .fc-back-jp {
   font-family: var(--font-kana);
-  font-size: clamp(2.2rem, 8vw, 3.4rem);
+  font-size: clamp(2.4rem, 8vw, 3.6rem);
   line-height: 1.6;
   text-align: center;
   overflow-wrap: anywhere;
@@ -315,6 +477,9 @@
 .fc-back-jp.is-kanji {
   font-size: clamp(3.6rem, 14vw, 5rem);
   line-height: 1.2;
+}
+.fc-back-main .speak-btn {
+  background: rgb(255 255 255 / 0.7);
 }
 .fc-back-meaning {
   margin: 0;
@@ -330,25 +495,27 @@
   justify-content: center;
   gap: var(--s-2);
   align-items: center;
-  color: var(--text-soft);
+  color: var(--card-tint-ink);
 }
 .fc-reading-chip {
   font-family: var(--font-kana);
-  background: var(--washi);
-  border: 1px solid var(--line);
+  background: rgb(255 255 255 / 0.65);
   border-radius: var(--r-pill);
   padding: 0 10px;
 }
 .fc-back-note {
-  margin: 0;
+  margin: 0 auto;
+  max-width: 52ch;
   text-align: center;
 }
+/* The example sentence, written on a slip tucked into the card. */
 .fc-example {
   margin-top: var(--s-2);
   padding: var(--s-3) var(--s-4);
-  border-radius: var(--r-card);
-  background: var(--washi);
-  border-left: 3px solid var(--sakura);
+  border-radius: 6px;
+  background: #fffdf7;
+  box-shadow: 0 6px 14px -10px rgb(42 38 34 / 0.45);
+  transform: rotate(-0.4deg);
 }
 
 /* Controls under the card */
@@ -420,14 +587,12 @@
   font-size: 0.7rem;
   color: var(--text-faint);
 }
-.fc-grade-again { border-color: var(--shu); }
-.fc-grade-again:hover { background: var(--shu-soft); }
-.fc-grade-hard { border-color: var(--kin); }
-.fc-grade-hard:hover { background: var(--kin-soft); }
-.fc-grade-good { border-color: var(--ai); }
-.fc-grade-good:hover { background: #e3e9f1; }
-.fc-grade-easy { border-color: var(--matcha); }
-.fc-grade-easy:hover { background: var(--matcha-soft); }
+.fc-grade { border-color: var(--line-strong); border-bottom-color: var(--grade, var(--line-strong)); }
+.fc-grade:hover { background: var(--grade-soft, var(--washi)); }
+.fc-grade-again { --grade: var(--shu); --grade-soft: var(--shu-soft); }
+.fc-grade-hard { --grade: var(--kin); --grade-soft: var(--kin-soft); }
+.fc-grade-good { --grade: var(--ai); --grade-soft: #e3e9f1; }
+.fc-grade-easy { --grade: var(--matcha); --grade-soft: var(--matcha-soft); }
 .fc-after {
   display: flex;
   flex-wrap: wrap;
@@ -462,7 +627,23 @@
 }
 @media (max-width: 560px) {
   .fc-grade-row {
-    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .fc-grade {
+    padding: var(--s-2) 4px;
+  }
+  .fc-grade strong {
+    font-size: var(--step--1);
+    line-height: 1.2;
+  }
+  .fc-grade .small {
+    font-size: 0.72rem;
+  }
+  .fc-grades-text {
+    display: none;
+  }
+  .fc-grades .fc-grades-q {
+    justify-content: space-between;
   }
   .fc-face {
     padding: var(--s-4);
@@ -471,5 +652,53 @@
     margin-left: 0;
     width: 100%;
     justify-content: space-between;
+  }
+}
+
+.fc-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s-2) var(--s-4);
+  max-width: none;
+}
+.fc-keys kbd {
+  font: inherit;
+  font-size: 0.85em;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: #fffdf7;
+  color: var(--text-soft);
+}
+
+.fc-grades-q {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-4);
+  max-width: none;
+  margin: 0;
+}
+.fc-swipe-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+.fc-swipe-tip.is-again {
+  color: var(--shu-deep);
+}
+.fc-swipe-tip.is-knew {
+  color: var(--matcha);
+}
+.fc-next {
+  min-width: 9rem;
+  justify-content: center;
+}
+@media (hover: none) {
+  .fc-grade-key {
+    display: none;
   }
 }

@@ -82,3 +82,33 @@ test('a conversation can be answered and its result is saved', async ({ page }) 
   await page.goto('/read');
   await expect(page.getByText(/conversations cleared/)).toBeVisible();
 });
+
+test('flashcards: grading moves on, swiping grades and moves on', async ({ page }) => {
+  await page.goto('/flashcards');
+  await page.getByRole('button', { name: /^Start \d+ cards/ }).click();
+  const counter = page.locator('.quiz-counter');
+  await expect(counter).toHaveText(/^1 \//);
+
+  // A grade button records the grade and goes straight to the next card.
+  await page.getByRole('button', { name: 'Flip card' }).click();
+  await page.locator('.fc-grade-hard').click();
+  await expect(counter).toHaveText(/^2 \//);
+
+  // Swiping a flipped card to the right counts as "knew it" and moves on.
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(700); // let the flip finish
+  const box = (await page.locator('.fc-swipe').boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 220, y, { steps: 12 });
+  await page.mouse.up();
+  await expect(counter).toHaveText(/^3 \//);
+
+  // Still learning (← key) brings the card back later in the session.
+  const total = Number((await counter.innerText()).split('/')[1]);
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(700);
+  await page.keyboard.press('ArrowLeft');
+  await expect(counter).toHaveText(new RegExp(`^4 / ${total + 1}$`));
+});

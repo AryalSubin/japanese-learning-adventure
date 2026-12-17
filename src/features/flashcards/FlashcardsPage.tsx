@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, animate, motion, useMotionValue, useTransform, type PanInfo } from 'motion/react';
 import type { WordCategory } from '../../types/curriculum';
 import type { ReviewGrade } from '../../types/db';
 import {
@@ -79,6 +79,8 @@ export default function FlashcardsPage() {
       });
       setDeck(cards);
       setRun((r) => r + 1);
+      // The Start button sits low on the setup page; begin at the top of the card.
+      window.scrollTo(0, 0);
     },
     [stats, knowledge, studiedKanji],
   );
@@ -275,6 +277,17 @@ function FlashcardSession({
   const [hinted, setHinted] = useState(false);
   const [typed, setTyped] = useState('');
   const [done, setDone] = useState(false);
+  /** Which way the current card leaves: 1 right, -1 left, 0 the usual slide. */
+  const [leaving, setLeaving] = useState<-1 | 0 | 1>(0);
+  const [advance, setAdvance] = useState(false);
+  const dragX = useMotionValue(0);
+  const dragRotate = useTransform(dragX, [-240, 240], [-9, 9]);
+  const knewOpacity = useTransform(dragX, [30, 110], [0, 1]);
+  const againOpacity = useTransform(dragX, [-110, -30], [1, 0]);
+  // Once the card is pulled off the ring, the ring no longer goes through it.
+  const ringFront = useTransform(dragX, [-24, 0, 24], [0, 1, 0]);
+  /** Set when a press turns into a drag, so the click that ends it doesn't flip the card. */
+  const didDrag = useRef(false);
   const shownAt = useRef(Date.now());
   const startedAt = useRef(Date.now());
   const speak = useSpeak();
@@ -350,11 +363,48 @@ function FlashcardSession({
     } else setNudge((n) => n + 1);
   };
 
-  const next = () => {
+  const next = (dir: -1 | 0 | 1 = 0) => {
+    setLeaving(dir);
     if (index + 1 >= queue.length) {
       setDone(true);
       void save.run(reviews);
     } else setIndex((i) => i + 1);
+  };
+
+  // Grading a self-check card moves straight on. This runs after the grade
+  // has been saved in state, so a missed card is already back in the queue.
+  useEffect(() => {
+    if (!advance) return;
+    setAdvance(false);
+    next(leaving);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [advance]);
+
+  /** Self-check: grade the card and go to the next one. */
+  const gradeAndNext = (grade: ReviewGrade) => {
+    if (!card || answered) return;
+    const dir = grade === 'again' ? -1 : 1;
+    record(grade, grade !== 'again');
+    setLeaving(dir);
+    setAdvance(true);
+  };
+
+  /** Swiping works once the answer is showing: right = knew it, left = still learning. */
+  const canSwipe = (style === 'reveal' && revealed) || answered;
+  const onSwipeEnd = (_: unknown, info: PanInfo) => {
+    const dir = info.offset.x > 110 || info.velocity.x > 600 ? 1 : info.offset.x < -110 || info.velocity.x < -600 ? -1 : 0;
+    if (dir === 0) {
+      void animate(dragX, 0, { type: 'spring', stiffness: 500, damping: 32 });
+      return;
+    }
+    if (!answered) gradeAndNext(dir === 1 ? 'good' : 'again');
+    else next(dir);
+  };
+
+  const back = () => {
+    if (index === 0) return;
+    setLeaving(0);
+    setIndex((i) => i - 1);
   };
 
   const finishEarly = () => {
@@ -371,14 +421,17 @@ function FlashcardSession({
       if (e.key === ' ' || e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         flip();
+      } else if (style === 'reveal' && revealed && !answered && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+        e.preventDefault();
+        gradeAndNext(e.key === 'ArrowRight' ? 'good' : 'again');
       } else if ((e.key === 'Enter' || e.key === 'ArrowRight') && answered) {
         e.preventDefault();
-        next();
+        next(1);
       } else if (e.key === 'ArrowLeft' && index > 0) {
-        setIndex((i) => i - 1);
+        back();
       } else if (/^[1-4]$/.test(e.key)) {
         const n = Number(e.key) - 1;
-        if (style === 'reveal' && revealed && !answered) record(GRADES[n]!.grade, n > 0);
+        if (style === 'reveal' && revealed && !answered) gradeAndNext(GRADES[n]!.grade);
         else if (style === 'choose' && !answered && n < card.choices.length) choose(n);
       }
     };
@@ -458,30 +511,63 @@ function FlashcardSession({
         </button>
       </div>
 
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" custom={leaving} onExitComplete={() => dragX.set(0)}>
         <motion.div
           key={card.id}
           className={`fc-stage ${queue.length - index > 1 ? 'has-stack' : ''}`}
-          initial={{ opacity: 0, x: 40, rotate: 2 }}
-          animate={{ opacity: 1, x: 0, rotate: 0 }}
-          exit={{ opacity: 0, x: -60, rotate: -3 }}
-          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          custom={leaving}
+          variants={STAGE_MOTION}
+          initial="enter"
+          animate="show"
+          exit="leave"
         >
+          <RingDefs />
+          <svg className="fc-ring fc-ring-back" viewBox="0 0 60 60" aria-hidden="true">
+            <circle cx="30" cy="30" r="22" fill="none" stroke="url(#fc-ring-metal)" strokeWidth="3.5" />
+          </svg>
+          <motion.div
+            className={`fc-swipe ${canSwipe ? 'can-swipe' : ''}`}
+            style={{ x: dragX, rotate: dragRotate }}
+            drag={canSwipe ? 'x' : false}
+            dragMomentum={false}
+            onPointerDownCapture={() => {
+              didDrag.current = false;
+            }}
+            onDragStart={() => {
+              didDrag.current = true;
+            }}
+            onDragEnd={onSwipeEnd}
+          >
+          {canSwipe && (
+            <>
+              <motion.span className="fc-swipe-label is-knew" style={{ opacity: knewOpacity }} aria-hidden="true">
+                <span lang="ja">わかった</span> {answered ? 'Next' : 'Knew it'}
+              </motion.span>
+              <motion.span className="fc-swipe-label is-again" style={{ opacity: againOpacity }} aria-hidden="true">
+                <span lang="ja">もういちど</span> {answered ? 'Next' : 'Still learning'}
+              </motion.span>
+            </>
+          )}
           <div
-            className={`fc-flipper ${flipped ? 'is-flipped' : ''}`}
+            className={`fc-flipper fc-tint-${card.mode} ${flipped ? 'is-flipped' : ''}`}
             onClick={(e) => {
+              // A drag that ends on the card is not a tap.
+              if (didDrag.current) return;
               // Taps on buttons inside the card (audio, hints) don't turn it.
               if ((e.target as HTMLElement).closest('button, a, input')) return;
               flip();
             }}
           >
             <section className={`fc-face fc-face-front fc-kind-${card.front.kind}`} aria-hidden={flipped} inert={flipped} aria-label="Front of the card">
+              <span className="fc-hole" aria-hidden="true" />
               <header className="fc-face-head">
-                <span className="fc-tag">{MODE_TAG[card.mode]}</span>
-                <span className="fc-count">
+                <span className="fc-tag">
+                  <span lang="ja">{MODE_TAG[card.mode].ja}</span>
+                  <span className="fc-tag-en">{MODE_TAG[card.mode].en}</span>
+                </span>
+                <span className="fc-count" aria-label={`Card ${index + 1} of ${queue.length}`}>
                   {index + 1}
-                  <span aria-hidden="true">/</span>
-                  {queue.length}
+                  <small>/{queue.length}</small>
                 </span>
               </header>
               <p className="fc-question">{frontLabel(card)}</p>
@@ -530,9 +616,17 @@ function FlashcardSession({
             </section>
 
             <section className={`fc-face fc-face-back ${answered ? (outcome!.correct ? 'is-right' : 'is-wrong') : ''}`} aria-hidden={!flipped} inert={!flipped} aria-label="Back of the card">
+              <span className="fc-hole" aria-hidden="true" />
+              {answered && <Stamp correct={outcome!.correct} />}
               {revealed && <CardBackView card={card} correct={answered && style !== 'reveal' ? outcome!.correct : undefined} typed={outcome?.typed} />}
             </section>
           </div>
+          </motion.div>
+          {/* The short piece of ring in front of the card, from its top edge down into the hole. */}
+          <motion.svg className="fc-ring fc-ring-front" viewBox="0 0 60 60" aria-hidden="true" style={{ opacity: ringFront }}>
+            <path d="M 8.37 34 A 22 22 0 0 0 30 52" fill="none" stroke="url(#fc-ring-metal)" strokeWidth="3.5" strokeLinecap="round" />
+          </motion.svg>
+
         </motion.div>
       </AnimatePresence>
 
@@ -540,10 +634,14 @@ function FlashcardSession({
         {style === 'reveal' && !answered && (
           revealed ? (
             <div className="fc-grades" role="group" aria-label="How well did you know it?">
-              <p className="small text-soft">How well did you know it?</p>
+              <p className="fc-grades-q small text-soft">
+                <span className="fc-swipe-tip is-again" aria-hidden="true"><Icon name="arrowLeft" size={14} /> still learning</span>
+                <span className="fc-grades-text">How well did you know it?</span>
+                <span className="fc-swipe-tip is-knew" aria-hidden="true">knew it <Icon name="arrowRight" size={14} /></span>
+              </p>
               <div className="fc-grade-row">
-                {GRADES.map((g, i) => (
-                  <button key={g.grade} type="button" className={`fc-grade fc-grade-${g.grade}`} onClick={() => record(g.grade, i > 0)}>
+                {GRADES.map((g) => (
+                  <button key={g.grade} type="button" className={`fc-grade fc-grade-${g.grade}`} onClick={() => gradeAndNext(g.grade)}>
                     <span className="fc-grade-key" aria-hidden="true">{g.key}</span>
                     <strong>{g.label}</strong>
                     <span className="small">{g.hint}</span>
@@ -627,25 +725,34 @@ function FlashcardSession({
               </button>
             )}
             <div className="row fc-nav">
-              <button type="button" className="btn btn-ghost" onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0}>
+              <button type="button" className="btn btn-ghost" onClick={back} disabled={index === 0}>
                 <Icon name="arrowLeft" size={16} /> Previous
               </button>
               <button type="button" className="btn btn-secondary" onClick={flip}>
                 <Icon name="replay" size={16} /> Flip
               </button>
-              <button type="button" className="btn btn-primary" onClick={next} autoFocus>
+              <button type="button" className="btn btn-primary fc-next" onClick={() => next(1)} autoFocus>
                 {index + 1 >= queue.length ? 'Finish' : 'Next'} <Icon name="arrowRight" size={16} />
               </button>
             </div>
           </div>
         )}
         {!answered && index > 0 && (
-          <button type="button" className="btn btn-ghost btn-sm fc-prev" onClick={() => setIndex((i) => i - 1)}>
+          <button type="button" className="btn btn-ghost btn-sm fc-prev" onClick={back}>
             <Icon name="arrowLeft" size={14} /> Previous card
           </button>
         )}
         <p className="fc-keys small text-faint" aria-hidden="true">
-          Keys: Space flips · 1–4 answer · Enter next · ← back
+          <span><kbd>Space</kbd> flip</span>
+          <span><kbd>1</kbd>–<kbd>4</kbd> answer</span>
+          {style === 'reveal' && !answered ? (
+            <span><kbd>←</kbd> <kbd>→</kbd> still learning / knew it</span>
+          ) : (
+            <>
+              <span><kbd>Enter</kbd> next</span>
+              <span><kbd>←</kbd> back</span>
+            </>
+          )}
         </p>
       </div>
       <PetCorner context="flashcards" />
@@ -653,14 +760,57 @@ function FlashcardSession({
   );
 }
 
-const MODE_TAG: Record<Flashcard['mode'], string> = {
-  'jp-meaning': 'いみ · Meaning',
-  'en-jp': 'にほんご · Japanese',
-  'romaji-jp': 'もじ · Spelling',
-  katakana: 'カタカナ · Katakana',
-  kanji: 'かんじ · Kanji',
-  listening: 'きく · Listening',
+function RingDefs() {
+  return (
+    <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+      <defs>
+        <linearGradient id="fc-ring-metal" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#f6f3ec" />
+          <stop offset="0.4" stopColor="#a39c92" />
+          <stop offset="0.65" stopColor="#e6e1d8" />
+          <stop offset="1" stopColor="#6f685f" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
+
+/** Cards slide in from the right; a swiped card flies off the way it was swiped. */
+const STAGE_MOTION = {
+  enter: { opacity: 0, x: 40, rotate: 2 },
+  show: { opacity: 1, x: 0, rotate: 0, transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] as const } },
+  leave: (dir: -1 | 0 | 1) =>
+    dir === 0
+      ? { opacity: 0, x: -60, rotate: -3, transition: { duration: 0.22 } }
+      : { opacity: 0, x: dir * 420, rotate: dir * 14, transition: { duration: 0.26, ease: [0.4, 0, 1, 1] as const } },
 };
+
+const MODE_TAG: Record<Flashcard['mode'], { ja: string; en: string }> = {
+  'jp-meaning': { ja: 'いみ', en: 'meaning' },
+  'en-jp': { ja: 'にほんご', en: 'say it' },
+  'romaji-jp': { ja: 'もじ', en: 'spelling' },
+  katakana: { ja: 'カタカナ', en: 'katakana' },
+  kanji: { ja: 'かんじ', en: 'kanji' },
+  listening: { ja: 'きく', en: 'listening' },
+};
+
+/** The teacher's red mark: a circle (まる) for right, a cross (ばつ) for wrong. */
+function Stamp({ correct }: { correct: boolean }) {
+  return (
+    <span className={`fc-stamp ${correct ? 'is-maru' : 'is-batsu'}`} role="img" aria-label={correct ? 'Marked correct' : 'Marked wrong'}>
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        {correct ? (
+          <path d="M33 8c-14 0-25 10-25 24s11 24 25 24 23-10 23-23C56 19 46 9 31 10" fill="none" strokeWidth="5" strokeLinecap="round" />
+        ) : (
+          <path d="M14 14 50 50M50 14 14 50" fill="none" strokeWidth="6" strokeLinecap="round" />
+        )}
+      </svg>
+      <span className="fc-stamp-word" lang="ja" aria-hidden="true">
+        {correct ? 'まる' : 'もういちど'}
+      </span>
+    </span>
+  );
+}
 
 function frontLabel(card: Flashcard): string {
   switch (card.mode) {
