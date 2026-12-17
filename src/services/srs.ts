@@ -89,3 +89,39 @@ export function revisionPriority(s: ItemStats, now: number): number {
   const overdueDays = due && s.dueAt !== undefined ? (now - s.dueAt) / DAY : 0;
   return (due ? 10 : 0) + Math.min(overdueDays, 10) * 0.3 + errorRate(s) * 4 + Math.min(s.lapses, 5) * 0.5 - (s.box ?? 0) * 0.3;
 }
+
+export type Grade = 'again' | 'hard' | 'good' | 'easy';
+
+/**
+ * Self-graded review (flashcards). Shares boxes and intervals with quiz
+ * reviews, so an item has one schedule wherever it is practised:
+ *   again → back to the start, seen again within minutes (in the same session)
+ *   hard  → about a day
+ *   good  → at least 3 days, growing with the box
+ *   easy  → at least 7 days, skipping ahead
+ * Like quiz reviews, a correct grade on an item that isn't due yet does not
+ * promote it beyond its current box (no cramming), but "hard" can still pull
+ * a far-off review closer.
+ */
+export function scheduleGraded(prev: ReviewState, grade: Grade, now: number): ReviewState {
+  const reviewCount = prev.reviewCount + 1;
+  if (grade === 'again') return scheduleReview(prev, false, now);
+  const due = isDue(prev, now) || prev.reviewCount === 0;
+  if (grade === 'hard') {
+    const box = Math.max(1, Math.min(prev.box, 2));
+    const dueAt = Math.min(now + DAY, due ? Infinity : prev.dueAt);
+    return { box, dueAt, reviewCount, lastReviewedAt: now };
+  }
+  if (!due && prev.box > 0) return { ...prev, reviewCount, lastReviewedAt: now };
+  const box = grade === 'good' ? Math.min(MAX_BOX, Math.max(2, prev.box + 1)) : Math.min(MAX_BOX, Math.max(3, prev.box + 2));
+  return { box, dueAt: now + BOX_INTERVALS[box]!, reviewCount, lastReviewedAt: now };
+}
+
+/** Learning-state bucket for summaries: new → learning → reviewing → mastered. */
+export type LearningBucket = 'new' | 'learning' | 'reviewing' | 'mastered';
+export function bucketFor(box: number | undefined): LearningBucket {
+  if (box === undefined) return 'new';
+  if (box <= 1) return 'learning';
+  if (box <= 3) return 'reviewing';
+  return 'mastered';
+}

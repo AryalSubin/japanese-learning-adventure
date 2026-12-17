@@ -31,6 +31,9 @@ const SCHEMAS: Record<ProfileTableName, Record<string, FieldSpec>> = {
   missionProgress: { id: 'string', profileId: 'string', date: 'string', missionId: 'string', progress: 'number', target: 'number' },
   rewardLedger: { id: 'string', profileId: 'string', key: 'string', xp: 'number', coins: 'number' },
   activityLog: { profileId: 'string', date: 'string', at: 'number', type: 'string' },
+  skillProgress: { id: 'string', profileId: 'string', kind: 'string', skillId: 'string', attempts: 'number', bestAccuracy: 'number' },
+  reviewLog: { profileId: 'string', itemId: 'string', at: 'number', grade: 'string', box: 'number' },
+  dailySessions: { id: 'string', profileId: 'string', date: 'string', steps: 'array' },
 };
 
 const MAX_RECORDS_PER_TABLE = 200_000;

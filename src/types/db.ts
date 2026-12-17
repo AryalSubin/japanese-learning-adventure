@@ -171,7 +171,65 @@ export interface RewardLedgerRecord {
   createdAt: number;
 }
 
-export type ActivityType = 'lesson' | 'quiz' | 'revision' | 'writing' | 'challenge' | 'study';
+export type ActivityType = 'lesson' | 'quiz' | 'revision' | 'writing' | 'challenge' | 'study' | 'flashcards' | 'reading' | 'grammar' | 'daily';
+
+/** Kinds of skill progress tracked outside the kana/word item model. */
+export type SkillKind = 'grammar' | 'conversation' | 'exercise';
+
+/**
+ * Progress on a grammar point, conversation or exercise pattern. `id` is
+ * `${profileId}:${kind}:${skillId}`.
+ */
+export interface SkillProgressRecord {
+  id: string;
+  profileId: string;
+  kind: SkillKind;
+  skillId: string;
+  attempts: number;
+  correct: number;
+  incorrect: number;
+  /** Best score of a finished session (0..1). */
+  bestAccuracy: number;
+  completedAt?: number;
+  lastPracticedAt: number;
+  /** Finished in Hard Mode at least once. */
+  hardModeCleared?: boolean;
+}
+
+export type ReviewGrade = 'again' | 'hard' | 'good' | 'easy';
+
+/** One flashcard review, kept as history (newest last). */
+export interface ReviewLogRecord {
+  id?: number;
+  profileId: string;
+  itemId: string;
+  at: number;
+  /** Flashcard mode the review came from. */
+  mode: string;
+  grade: ReviewGrade;
+  /** Box after the review. */
+  box: number;
+  responseMs: number;
+}
+
+export type DailyStepKind = 'review' | 'new' | 'script' | 'sentence' | 'conversation' | 'pet';
+
+export interface DailyStepState {
+  kind: DailyStepKind;
+  status: 'todo' | 'done' | 'skipped';
+  /** Score of the step when it has one (0..1). */
+  score?: number;
+}
+
+/** The daily practice session for one local date. `id` is `${profileId}:${date}`. */
+export interface DailySessionRecord {
+  id: string;
+  profileId: string;
+  date: string;
+  startedAt: number;
+  completedAt?: number;
+  steps: DailyStepState[];
+}
 
 /** Log of meaningful learning activity: drives streaks, history and study time. */
 export interface ActivityRecord {

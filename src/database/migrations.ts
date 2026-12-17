@@ -72,6 +72,29 @@ export const SCHEMA_VERSIONS: readonly SchemaVersion[] = [
         });
     },
   },
+  {
+    version: 3,
+    description:
+      'Adds skill progress (grammar, conversations), the flashcard review log and ' +
+      'daily sessions; fills new reading, Hard Mode and pet settings with defaults. ' +
+      'Existing hiragana and vocabulary progress is untouched.',
+    stores: {
+      skillProgress: 'id, profileId, [profileId+kind]',
+      reviewLog: '++id, profileId, [profileId+at], [profileId+itemId]',
+      dailySessions: 'id, profileId, [profileId+date]',
+    },
+    upgrade: async (tx) => {
+      await tx
+        .table('settings')
+        .toCollection()
+        .modify((s: Partial<SettingsRecord>) => {
+          for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
+            const k = key as keyof typeof DEFAULT_SETTINGS;
+            if (s[k] === undefined) Object.assign(s, { [k]: value });
+          }
+        });
+    },
+  },
 ];
 
 export const CURRENT_SCHEMA_VERSION = SCHEMA_VERSIONS[SCHEMA_VERSIONS.length - 1]!.version;

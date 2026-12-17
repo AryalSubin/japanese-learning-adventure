@@ -52,7 +52,7 @@ describe('database initialisation', () => {
   });
 });
 
-describe('schema migration v1 → v2', () => {
+describe('schema migrations', () => {
   it('upgrades an old database, backfilling study history and new settings fields', async () => {
     const name = 'MigrationTestDB';
     await Dexie.delete(name);
@@ -68,7 +68,7 @@ describe('schema migration v1 → v2', () => {
 
     const upgraded = new JapaneseLearningDB(name);
     await upgraded.open();
-    expect(upgraded.verno).toBe(2);
+    expect(upgraded.verno).toBe(CURRENT_SCHEMA_VERSION);
     const activity = await upgraded.activityLog.toArray();
     expect(activity).toHaveLength(1);
     expect(activity[0]?.activeMs).toBe(30_000);
@@ -76,6 +76,40 @@ describe('schema migration v1 → v2', () => {
     expect(settings?.romajiMode).toBe('always'); // preserved
     expect(settings?.dailyGoal).toBe(0); // backfilled
     expect(settings?.musicMood).toBe('auto');
+    expect(settings?.hardMode).toBe(false); // v3 backfill
+    expect(settings?.readingFurigana).toBe('auto');
+    upgraded.close();
+    await Dexie.delete(name);
+  });
+
+  it('upgrades v2 → v3 without touching hiragana progress', async () => {
+    const name = 'MigrationTestDB3';
+    await Dexie.delete(name);
+    const v2 = new Dexie(name);
+    applySchema(v2, 2);
+    await v2.open();
+    await v2.table('settings').add({ id: P, profileId: P, romajiMode: 'hint', dailyGoal: 30 });
+    const progress = {
+      id: `${P}:hira-ka`, profileId: P, itemId: 'hira-ka', moduleId: 'hiragana', correct: 7, incorrect: 1, streak: 3,
+      lapses: 0, learnedAt: 5, traceSessions: 1, freehandSessions: 0, writingBest: 0,
+    };
+    await v2.table('characterProgress').add(progress);
+    await v2.table('reviewItems').add({ id: `${P}:hira-ka`, profileId: P, itemId: 'hira-ka', box: 3, dueAt: 99, reviewCount: 4 });
+    await v2.table('lessonProgress').add({ id: `${P}:h1-vowels`, profileId: P, lessonId: 'h1-vowels', status: 'completed', attempts: 1, bestAccuracy: 1 });
+    v2.close();
+
+    const upgraded = new JapaneseLearningDB(name);
+    await upgraded.open();
+    expect(await upgraded.characterProgress.get(`${P}:hira-ka`)).toEqual(progress);
+    expect((await upgraded.reviewItems.get(`${P}:hira-ka`))?.box).toBe(3);
+    expect((await upgraded.lessonProgress.get(`${P}:h1-vowels`))?.status).toBe('completed');
+    const settings = await upgraded.settings.get(P);
+    expect(settings?.romajiMode).toBe('hint');
+    expect(settings?.dailyGoal).toBe(30);
+    expect(settings?.petEnabled).toBe(true);
+    expect(await upgraded.skillProgress.count()).toBe(0);
+    await upgraded.reviewLog.add({ profileId: P, itemId: 'hira-ka', at: 1, mode: 'a', grade: 'good', box: 4, responseMs: 900 });
+    expect(await upgraded.reviewLog.count()).toBe(1);
     upgraded.close();
     await Dexie.delete(name);
   });

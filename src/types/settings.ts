@@ -1,6 +1,8 @@
 export type RomajiMode = 'auto' | 'always' | 'hint' | 'never';
 export type AnimationLevel = 'full' | 'reduced' | 'minimal';
 export type MusicMood = 'auto' | 'peaceful' | 'lofi' | 'energetic' | 'exploration';
+/** 'auto' follows the learner's stage; 'on'/'off' force it. */
+export type AssistMode = 'auto' | 'on' | 'off';
 
 export interface Settings {
   romajiMode: RomajiMode;
@@ -20,6 +22,21 @@ export interface Settings {
   animationLevel: AnimationLevel;
   /** Optional daily goal in correct answers + writing sessions. 0 disables it. */
   dailyGoal: number;
+  /** Reading & conversation display. Each toggle is independent and remembered. */
+  readingRomaji: AssistMode;
+  readingFurigana: AssistMode;
+  readingTranslation: AssistMode;
+  readingVocab: boolean;
+  readingGrammar: boolean;
+  readingNotes: boolean;
+  /** Japanese only: no romaji, furigana, translations or hints before answering. */
+  hardMode: boolean;
+  /** Learning pet. Learning never depends on it. */
+  petEnabled: boolean;
+  petInExercises: boolean;
+  petCompact: boolean;
+  /** Daily session length in minutes (10–20). */
+  dailyMinutes: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -34,4 +51,15 @@ export const DEFAULT_SETTINGS: Settings = {
   sfxVolume: 0.6,
   animationLevel: 'full',
   dailyGoal: 0,
+  readingRomaji: 'auto',
+  readingFurigana: 'auto',
+  readingTranslation: 'auto',
+  readingVocab: true,
+  readingGrammar: true,
+  readingNotes: true,
+  hardMode: false,
+  petEnabled: true,
+  petInExercises: true,
+  petCompact: false,
+  dailyMinutes: 15,
 };

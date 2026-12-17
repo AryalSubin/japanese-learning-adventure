@@ -15,6 +15,9 @@ import type {
   ReviewItemRecord,
   RewardLedgerRecord,
   SettingsRecord,
+  SkillProgressRecord,
+  ReviewLogRecord,
+  DailySessionRecord,
 } from '../types/db';
 import { applySchema } from './migrations';
 
@@ -35,6 +38,9 @@ export class JapaneseLearningDB extends Dexie {
   settings!: Table<SettingsRecord, string>;
   rewardLedger!: Table<RewardLedgerRecord, string>;
   activityLog!: Table<ActivityRecord, number>;
+  skillProgress!: Table<SkillProgressRecord, string>;
+  reviewLog!: Table<ReviewLogRecord, number>;
+  dailySessions!: Table<DailySessionRecord, string>;
   backups!: Table<BackupRecord, number>;
 
   constructor(name: string = DATABASE_NAME) {
@@ -61,6 +67,9 @@ export const PROFILE_TABLES = [
   'missionProgress',
   'rewardLedger',
   'activityLog',
+  'skillProgress',
+  'reviewLog',
+  'dailySessions',
 ] as const satisfies readonly (keyof JapaneseLearningDB)[];
 
 export type ProfileTableName = (typeof PROFILE_TABLES)[number];
