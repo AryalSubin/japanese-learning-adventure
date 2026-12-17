@@ -112,3 +112,15 @@ test('flashcards: grading moves on, swiping grades and moves on', async ({ page 
   await page.keyboard.press('ArrowLeft');
   await expect(counter).toHaveText(new RegExp(`^4 / ${total + 1}$`));
 });
+
+test('the chart switches to katakana and remembers it', async ({ page }) => {
+  await page.goto('/chart');
+  await expect(page.getByRole('heading', { name: /Hiragana chart/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Katakana' }).click();
+  await expect(page.getByRole('heading', { name: /Katakana chart/ })).toBeVisible();
+  await expect(page.getByRole('cell', { name: /^ア, a\./ })).toBeVisible();
+  await page.getByRole('button', { name: /Foreign sounds/ }).click();
+  await expect(page.getByRole('cell', { name: /^ファ, fa\./ })).toBeVisible();
+  await page.goto('/chart');
+  await expect(page.getByRole('heading', { name: /Katakana chart/ })).toBeVisible();
+});

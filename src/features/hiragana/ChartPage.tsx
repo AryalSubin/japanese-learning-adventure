@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { KANA_ITEMS, lessonTeachingItem, getItem } from '../../curriculum/registry';
 import type { KanaItem } from '../../types/curriculum';
 import { useCharacterProgressMap, useCompletedLessons, useReviewItems } from '../../hooks/useLiveData';
@@ -17,18 +17,43 @@ import { formatRelativeDue } from '../../utils/date';
 import type { CharacterProgressRecord, ReviewItemRecord } from '../../types/db';
 import './chart.css';
 
-type View = 'basic' | 'voiced' | 'yoon';
+type Script = 'hiragana' | 'katakana';
+type View = 'basic' | 'voiced' | 'yoon' | 'extended';
+
+const SCRIPT_KEY = 'chart-script';
 
 const BASIC_ROWS = ['a', 'k', 's', 't', 'n', 'h', 'm', 'y', 'r', 'w', 'n-final'];
 const VOICED_ROWS = ['g', 'z', 'd', 'b', 'p'];
 const YOON_ROWS = ['ky', 'sh', 'ch', 'ny', 'hy', 'my', 'ry', 'gy', 'j', 'by', 'py'];
 const VOWELS = ['a', 'i', 'u', 'e', 'o'];
 const YOON_VOWELS = ['a', 'u', 'o'];
+/** Katakana-only sounds for foreign words, laid out by consonant. */
+const EXTENDED_ROWS = ['f', 'w', 't', 'd', 'sh', 'ch', 'j', 'v'];
 
 function vowelOf(item: KanaItem): string {
-  if (item.kana === 'ん') return 'n';
+  if (item.kana === 'ん' || item.kana === 'ン') return 'n';
   return item.romaji.slice(-1);
 }
+
+/** Extended katakana carry row 'x'; their consonant is the romaji before the vowel. */
+function rowOf(item: KanaItem): string {
+  return item.group === 'extended' ? item.romaji.slice(0, -1) : item.row ?? '';
+}
+
+const SCRIPT_TEXT: Record<Script, { title: string; ja: string; intro: string; gaps: string }> = {
+  hiragana: {
+    title: 'Hiragana chart',
+    ja: 'ひらがな ひょう',
+    intro: 'Tap any character to hear it, see its strokes and check your progress. Characters you have learned are marked with dots for how well you know them.',
+    gaps: 'Gaps in the chart are sounds hiragana no longer uses (yi, ye, wi, wu, we). を is read “o” and is used as a particle.',
+  },
+  katakana: {
+    title: 'Katakana chart',
+    ja: 'カタカナ ひょう',
+    intro: 'The same sounds as hiragana, in the script used for foreign words and names. Tap any character to hear it and see how it is written.',
+    gaps: 'Gaps are the same as in hiragana. ヲ is almost never used: particles are written in hiragana (を).',
+  },
+};
 
 interface CellState {
   item: KanaItem;
@@ -36,7 +61,14 @@ interface CellState {
   review?: ReviewItemRecord | undefined;
 }
 
+function initialScript(param: string | null): Script {
+  if (param === 'katakana' || param === 'hiragana') return param;
+  return localStorage.getItem(SCRIPT_KEY) === 'katakana' ? 'katakana' : 'hiragana';
+}
+
 export default function ChartPage() {
+  const [params, setParams] = useSearchParams();
+  const [script, setScriptState] = useState<Script>(() => initialScript(params.get('script')));
   const [view, setView] = useState<View>('basic');
   const [showRomaji, setShowRomaji] = useState(true);
   const [selected, setSelected] = useState<KanaItem | null>(null);
@@ -47,28 +79,67 @@ export default function ChartPage() {
   const reviewMap = useMemo(() => new Map((reviews ?? []).map((r) => [r.itemId, r])), [reviews]);
   if (!progress || !reviews || !completed) return <Loading />;
 
-  const groupItems = KANA_ITEMS.filter((k) =>
-    view === 'basic' ? k.group === 'basic' : view === 'voiced' ? k.group === 'dakuten' || k.group === 'handakuten' : k.group === 'yoon',
+  const setScript = (next: Script) => {
+    setScriptState(next);
+    localStorage.setItem(SCRIPT_KEY, next);
+    setParams(next === 'katakana' ? { script: next } : {}, { replace: true });
+    if (next === 'hiragana' && view === 'extended') setView('basic');
+  };
+  const text = SCRIPT_TEXT[script];
+
+  const groupItems = KANA_ITEMS.filter(
+    (k) =>
+      k.moduleId === script &&
+      (view === 'basic'
+        ? k.group === 'basic'
+        : view === 'voiced'
+          ? k.group === 'dakuten' || k.group === 'handakuten'
+          : view === 'yoon'
+            ? k.group === 'yoon'
+            : k.group === 'extended'),
   );
-  const rows = view === 'basic' ? BASIC_ROWS : view === 'voiced' ? VOICED_ROWS : YOON_ROWS;
+  const rows = view === 'basic' ? BASIC_ROWS : view === 'voiced' ? VOICED_ROWS : view === 'yoon' ? YOON_ROWS : EXTENDED_ROWS;
   const columns = view === 'yoon' ? YOON_VOWELS : VOWELS;
   const learnedCount = groupItems.filter((k) => progress.get(k.id)?.learnedAt).length;
   const state = (item: KanaItem): CellState => ({ item, progress: progress.get(item.id), review: reviewMap.get(item.id) });
 
   return (
     <div className="page">
-      <PageHeader title="Hiragana chart" ja="ひらがな ひょう">
-        Tap any character to hear it, see its strokes and check your progress. Characters you have learned are marked with dots for how well you know them.
+      <PageHeader title={text.title} ja={text.ja}>
+        {text.intro}
       </PageHeader>
+
+      <div className="chart-script" role="group" aria-label="Writing system">
+        {(
+          [
+            ['hiragana', 'あ', 'Hiragana'],
+            ['katakana', 'ア', 'Katakana'],
+          ] as const
+        ).map(([id, glyph, label]) => (
+          <button key={id} type="button" className="chart-script-btn" aria-pressed={script === id} onClick={() => setScript(id)}>
+            <span className="kana" lang="ja" aria-hidden="true">
+              {glyph}
+            </span>
+            {label}
+          </button>
+        ))}
+      </div>
 
       <div className="chart-controls">
         <div className="segmented" role="group" aria-label="Character set">
           {(
-            [
-              ['basic', 'Basic (46)'],
-              ['voiced', 'Voiced (が, ぱ)'],
-              ['yoon', 'Combinations'],
-            ] as const
+            (script === 'hiragana'
+              ? [
+                  ['basic', 'Basic (46)'],
+                  ['voiced', 'Voiced (が, ぱ)'],
+                  ['yoon', 'Combinations'],
+                ]
+              : [
+                  ['basic', 'Basic (46)'],
+                  ['voiced', 'Voiced (ガ, パ)'],
+                  ['yoon', 'Combinations'],
+                  ['extended', 'Foreign sounds (ファ)'],
+                ]) as [View, string][]
           ).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>
               {label}
@@ -85,7 +156,7 @@ export default function ChartPage() {
         </span>
       </div>
 
-      <div className={`kana-chart cols-${columns.length}`} role="table" aria-label="Hiragana chart">
+      <div className={`kana-chart cols-${columns.length}`} role="table" aria-label={text.title}>
         <div className="chart-row chart-head" role="row">
           <span role="columnheader" />
           {columns.map((v) => (
@@ -95,7 +166,7 @@ export default function ChartPage() {
           ))}
         </div>
         {rows.map((row) => {
-          const inRow = groupItems.filter((k) => k.row === row);
+          const inRow = groupItems.filter((k) => rowOf(k) === row);
           if (inRow.length === 0) return null;
           return (
             <div className="chart-row" role="row" key={row}>
@@ -140,7 +211,12 @@ export default function ChartPage() {
 
       {view === 'basic' && (
         <p className="small text-soft" style={{ marginTop: 'var(--s-4)' }}>
-          Gaps in the chart are sounds hiragana no longer uses (yi, ye, wi, wu, we). を is read “o” and is used as a particle.
+          {text.gaps}
+        </p>
+      )}
+      {view === 'extended' && (
+        <p className="small text-soft" style={{ marginTop: 'var(--s-4)' }}>
+          These combinations only exist in katakana. They let Japanese write sounds from other languages, like ファ in ファン (fan) and ティ in パーティー (party).
         </p>
       )}
 

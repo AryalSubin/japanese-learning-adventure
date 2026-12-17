@@ -1,3 +1,38 @@
+.chart-script {
+  display: inline-flex;
+  gap: var(--s-2);
+  margin-bottom: var(--s-4);
+}
+.chart-script-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 6px 18px 6px 8px;
+  border-radius: var(--r-pill);
+  border: 1.5px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--text-soft);
+  font-weight: 700;
+}
+.chart-script-btn .kana {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--washi);
+  font-size: var(--step-1);
+  color: var(--sumi);
+}
+.chart-script-btn[aria-pressed='true'] {
+  border-color: var(--sumi);
+  background: var(--sumi);
+  color: var(--paper);
+}
+.chart-script-btn[aria-pressed='true'] .kana {
+  background: var(--shu);
+  color: #fff;
+}
 .chart-controls {
   display: flex;
   flex-wrap: wrap;
