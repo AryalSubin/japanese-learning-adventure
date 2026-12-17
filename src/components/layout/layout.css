@@ -10,8 +10,15 @@
   padding: var(--s-4) 0;
   background: var(--sumi);
   color: #d9d0c3;
+  /* Scrolls only on very short windows, without a visible scrollbar. */
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
   z-index: 50;
+}
+.app-rail::-webkit-scrollbar {
+  display: none;
 }
 .rail-logo {
   display: grid;
@@ -56,6 +63,7 @@
 .rail-label {
   font-size: 0.72rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 .rail-ja {
   font-size: 0.66rem;
@@ -254,16 +262,54 @@
   font-size: var(--step--2, 0.8rem);
 }
 
-/* Short screens: keep every rail item visible without scrolling. */
-@media (max-height: 880px) {
+/* Shorter screens: keep every rail item visible without scrolling. */
+@media (max-height: 1000px) {
   .app-rail {
     gap: var(--s-2);
-    padding: var(--s-2) 0;
+    padding: var(--s-3) 0;
   }
   .rail-ja {
     display: none;
   }
   .rail-item {
     padding: 6px var(--s-1);
+  }
+}
+@media (max-height: 720px) {
+  .app-rail {
+    padding: var(--s-2) 0;
+  }
+  .rail-logo {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    font-size: 1.5rem;
+  }
+  .app-rail ul {
+    gap: 0;
+  }
+  .rail-item {
+    padding: 4px var(--s-1);
+  }
+  .rail-item svg {
+    width: 20px;
+    height: 20px;
+  }
+  .rail-label {
+    font-size: 0.68rem;
+  }
+}
+@media (max-height: 640px) {
+  .app-rail {
+    gap: var(--s-1);
+    padding: var(--s-1) 0;
+  }
+  .rail-logo {
+    width: 34px;
+    height: 34px;
+    font-size: 1.25rem;
+  }
+  .rail-item {
+    padding: 3px var(--s-1);
   }
 }

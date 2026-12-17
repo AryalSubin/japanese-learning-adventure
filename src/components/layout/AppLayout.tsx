@@ -34,7 +34,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { to: '/writing', label: 'Writing', ja: 'かく', icon: 'brush', primary: false },
   { to: '/chart', label: 'Chart', ja: 'ひょう', icon: 'chart', primary: false },
   { to: '/progress', label: 'Progress', ja: 'きろく', icon: 'progress', primary: false },
-  { to: '/collection', label: 'Pets & items', ja: 'なかま', icon: 'paw', primary: false },
+  { to: '/collection', label: 'Pets', ja: 'なかま', icon: 'paw', primary: false },
   { to: '/settings', label: 'Settings', ja: 'せってい', icon: 'settings', primary: false },
 ];
 
