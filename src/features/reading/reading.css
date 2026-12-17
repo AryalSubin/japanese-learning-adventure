@@ -1,0 +1,282 @@
+.read-page,
+.conversation-page {
+  display: grid;
+  gap: var(--s-5);
+  align-content: start;
+}
+.read-page > .page-header {
+  margin-bottom: 0;
+}
+.conversation-page {
+  max-width: 50rem;
+}
+
+.read-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-5);
+}
+
+/* Cast */
+.cast-grid,
+.convo-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-3);
+}
+.cast-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+}
+.convo-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+.cast-card {
+  display: grid;
+  gap: 2px;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--tone, var(--sumi-faint));
+}
+.cast-name {
+  font-family: var(--font-kana);
+  font-size: var(--step-2);
+}
+
+/* Speaker tones (always shown with the name, never colour alone) */
+.tone-shu { --tone: var(--shu); --tone-soft: var(--shu-soft); }
+.tone-matcha { --tone: var(--matcha); --tone-soft: var(--matcha-soft); }
+.tone-ai { --tone: var(--ai); --tone-soft: #dfe6ef; }
+.tone-kin { --tone: var(--kin); --tone-soft: var(--kin-soft); }
+.tone-sakura { --tone: #c0607a; --tone-soft: var(--sakura-soft); }
+.tone-sumi { --tone: var(--sumi-soft); --tone-soft: var(--washi-deep); }
+
+.convo-card {
+  display: grid;
+  gap: var(--s-1);
+  height: 100%;
+  padding: var(--s-4);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-1);
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
+}
+.convo-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-2);
+}
+.convo-card.is-done {
+  background: linear-gradient(0deg, var(--matcha-soft), var(--surface) 55%);
+}
+.convo-title-ja {
+  font-family: var(--font-kana);
+  font-size: var(--step-2);
+  line-height: 1.6;
+}
+.convo-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: var(--s-2);
+}
+
+/* Conversation */
+.conversation-head {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-5);
+}
+.conversation-head p {
+  margin: 0;
+}
+.conversation-title {
+  font-family: var(--font-kana);
+  font-weight: 600;
+  margin: 0;
+  line-height: 1.7;
+}
+
+.reading-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+  position: sticky;
+  top: var(--topbar-height, 0px);
+  z-index: 5;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-card);
+  background: color-mix(in srgb, var(--washi) 92%, transparent);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--line);
+}
+.reading-toggles,
+.reading-toolbar-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  align-items: center;
+}
+.reading-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 2.25rem;
+  padding: 0.2rem 0.75rem 0.2rem 0.4rem;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  font: inherit;
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+.reading-toggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.reading-toggle.is-on {
+  color: var(--text);
+  border-color: var(--sumi);
+  background: var(--kin-soft);
+}
+.reading-toggle.is-hard.is-on {
+  background: var(--sumi);
+  color: var(--paper);
+}
+.reading-toggle-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+.reading-hard-note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.dialogue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-4);
+}
+.dialogue-line {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: var(--s-3);
+  align-items: start;
+}
+@media (max-width: 34rem) {
+  .dialogue-line {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-1);
+  }
+  .dialogue-speaker {
+    flex-direction: row !important;
+    gap: var(--s-2) !important;
+    align-items: baseline !important;
+  }
+}
+.dialogue-speaker {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  padding-top: var(--s-2);
+  text-align: end;
+}
+.dialogue-name {
+  font-family: var(--font-kana);
+  font-weight: 700;
+  color: var(--tone);
+  font-size: var(--step-0);
+}
+.dialogue-name-en {
+  color: var(--text-faint);
+}
+.dialogue-bubble {
+  position: relative;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-card);
+  border-top-left-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--tone);
+  box-shadow: var(--shadow-1);
+  min-width: 0;
+}
+.dialogue-text {
+  display: flex;
+  gap: var(--s-2);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.dialogue-text .jp-sentence {
+  flex: 1;
+  min-width: 0;
+}
+.dialogue-extras {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: 1px dashed var(--line-strong);
+}
+.dialogue-vocab {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  font-size: var(--step--1);
+}
+.dialogue-vocab [lang='ja'] {
+  font-family: var(--font-kana);
+  font-size: var(--step-0);
+}
+.dialogue-hint,
+.dialogue-note {
+  margin: 0;
+  display: flex;
+  gap: var(--s-2);
+  align-items: baseline;
+}
+.dialogue-hint {
+  color: var(--kin-deep);
+}
+.dialogue-note {
+  color: var(--text-soft);
+}
+
+.conversation-peek {
+  padding: var(--s-3) var(--s-4);
+}
+.conversation-peek summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.conversation-peek .dialogue {
+  margin-top: var(--s-3);
+  max-height: 50vh;
+  overflow: auto;
+}

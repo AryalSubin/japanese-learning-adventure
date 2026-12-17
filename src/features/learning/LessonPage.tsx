@@ -15,6 +15,7 @@ import { QuizRunner } from '../quizzes/QuizRunner';
 import { QuizResults } from '../quizzes/QuizResults';
 import { KanaCard, KanjiCard, ReadWordsCard, RuleCard, WordCard, WordListCard } from './TeachCards';
 import { MatchPairs } from './MatchPairs';
+import { GrammarLesson } from '../grammar/GrammarLesson';
 import { Icon } from '../../components/shared/Icon';
 import { Loading, ProgressBar } from '../../components/shared/Bits';
 import { stepTransition } from '../../components/shared/motionPresets';
@@ -154,6 +155,7 @@ export default function LessonPage() {
     );
   }
   if (!completed) return <Loading />;
+  if (lesson.type === 'grammar') return <GrammarLesson lesson={lesson} completed={completed} />;
 
   const startTeaching = () => {
     studyStart.current = Date.now();

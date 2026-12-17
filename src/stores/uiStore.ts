@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { RewardSummary } from '../types/game';
+import type { PetLine, RewardSummary } from '../types/game';
 import { hasRewards } from '../game/rewards/rewardService';
 
 /**
@@ -21,7 +21,7 @@ interface UiState {
   celebrations: RewardSummary[];
   toasts: Toast[];
   companionMood: CompanionMood;
-  companionLine: string | null;
+  companionLine: PetLine | null;
   /** Hides navigation during lessons and quizzes to reduce distraction. */
   focusMode: boolean;
 
@@ -29,7 +29,7 @@ interface UiState {
   dismissCelebration: () => void;
   toast: (message: string, opts?: Omit<Toast, 'id' | 'message'>) => void;
   dismissToast: (id: number) => void;
-  react: (mood: CompanionMood, line?: string | null, ms?: number) => void;
+  react: (mood: CompanionMood, line?: PetLine | string | null, ms?: number) => void;
   setFocusMode: (on: boolean) => void;
 }
 
@@ -58,7 +58,7 @@ export const useUiStore = create<UiState>((set, get) => ({
 
   react: (mood, line = null, ms = 2200) => {
     if (moodTimer) clearTimeout(moodTimer);
-    set({ companionMood: mood, companionLine: line });
+    set({ companionMood: mood, companionLine: typeof line === 'string' ? { en: line } : line });
     if (mood !== 'idle') {
       moodTimer = setTimeout(() => set({ companionMood: 'idle', companionLine: null }), ms);
     }

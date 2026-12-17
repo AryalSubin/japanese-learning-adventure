@@ -1,0 +1,106 @@
+.pet-corner {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 30;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  pointer-events: none;
+}
+.pet-corner > * {
+  pointer-events: auto;
+}
+.pet-corner-avatar {
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  padding: 4px;
+  box-shadow: var(--shadow-2);
+  cursor: pointer;
+  line-height: 0;
+}
+.pet-corner-avatar:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.pet-corner-close {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: var(--text-soft);
+}
+.pet-corner-bubble {
+  max-width: min(260px, 70vw);
+  background: var(--paper);
+  border: 1.5px solid var(--sumi);
+  border-radius: 16px 16px 4px 16px;
+  padding: 8px 12px;
+  box-shadow: var(--shadow-1);
+}
+.pet-bubble-text {
+  display: grid;
+  gap: 0;
+}
+.pet-bubble-ja {
+  font-size: var(--step-0);
+  line-height: 1.9;
+}
+.pet-bubble-en {
+  font-size: var(--step--1);
+  color: var(--text-soft);
+}
+@media (max-width: 720px) {
+  .pet-corner {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  .pet-corner:not(.is-compact) .pet-corner-avatar svg {
+    width: 72px;
+    height: 72px;
+  }
+}
+
+/* Idle life: tails wag, eyes blink. Respects reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .companion-avatar:not(.is-still) .pet-tail {
+    animation: pet-wag 2.8s ease-in-out infinite;
+  }
+  .companion-avatar:not(.is-still) .pet-ears {
+    animation: pet-twitch 5s ease-in-out infinite;
+  }
+  .companion-avatar:not(.is-still) .pet-eyes {
+    animation: pet-blink 4.6s infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .companion-avatar:not(.is-still) .pet-flippers {
+    animation: pet-flap 3.4s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: top center;
+  }
+}
+@keyframes pet-wag {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-7deg); }
+}
+@keyframes pet-twitch {
+  0%, 88%, 100% { transform: rotate(0deg); }
+  92% { transform: rotate(-4deg); }
+  96% { transform: rotate(3deg); }
+}
+@keyframes pet-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.1); }
+}
+@keyframes pet-flap {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(6deg); }
+}

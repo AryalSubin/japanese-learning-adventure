@@ -22,16 +22,19 @@ interface NavItem {
   primary: boolean;
 }
 
-/** Japanese subtitles use only hiragana the learner will be able to read. */
+/** Japanese subtitles use only kana the learner will be able to read. */
 export const NAV_ITEMS: readonly NavItem[] = [
   { to: '/', label: 'Home', ja: 'いえ', icon: 'home', primary: true },
   { to: '/learn', label: 'Learn', ja: 'まなぶ', icon: 'learn', primary: true },
   { to: '/practice', label: 'Practice', ja: 'れんしゅう', icon: 'practice', primary: true },
-  { to: '/adventure', label: 'Map', ja: 'ちず', icon: 'map', primary: true },
-  { to: '/chart', label: 'Chart', ja: 'ひょう', icon: 'chart', primary: false },
+  { to: '/read', label: 'Read', ja: 'よむ', icon: 'book', primary: true },
+  { to: '/flashcards', label: 'Flashcards', ja: 'カード', icon: 'cards', primary: false },
+  { to: '/daily', label: 'Daily', ja: 'まいにち', icon: 'sun', primary: false },
+  { to: '/adventure', label: 'Map', ja: 'ちず', icon: 'map', primary: false },
   { to: '/writing', label: 'Writing', ja: 'かく', icon: 'brush', primary: false },
+  { to: '/chart', label: 'Chart', ja: 'ひょう', icon: 'chart', primary: false },
   { to: '/progress', label: 'Progress', ja: 'きろく', icon: 'progress', primary: false },
-  { to: '/collection', label: 'Collection', ja: 'たからもの', icon: 'collection', primary: false },
+  { to: '/collection', label: 'Pets & items', ja: 'なかま', icon: 'paw', primary: false },
   { to: '/settings', label: 'Settings', ja: 'せってい', icon: 'settings', primary: false },
 ];
 

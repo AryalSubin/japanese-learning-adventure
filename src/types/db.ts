@@ -219,6 +219,14 @@ export interface DailyStepState {
   status: 'todo' | 'done' | 'skipped';
   /** Score of the step when it has one (0..1). */
   score?: number;
+  /** What the step points at (lesson id, conversation id, practice mode), fixed for the day. */
+  target?: string;
+  /** Where the step starts. */
+  to?: string;
+  title?: string;
+  detail?: string;
+  minutes?: number;
+  optional?: boolean;
 }
 
 /** The daily practice session for one local date. `id` is `${profileId}:${date}`. */

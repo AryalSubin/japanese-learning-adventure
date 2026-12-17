@@ -1,24 +1,27 @@
 import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router';
-import {
-  useActiveCompanion,
-  useCompletedLessons,
-  useGameState,
-  useLearnerStats,
-  useLevel,
-  useRecentActivity,
-  useTodayMissions,
-} from '../../hooks/useLiveData';
-import { recommendedLesson, currentChapter } from '../../services/progression';
-import { getChapter, getItem, LESSONS_IN_ORDER } from '../../curriculum/registry';
+import { useActiveCompanion, useCompletedLessons, useGameState, useLearnerStats, useLevel, useSettings, useTodayMissions } from '../../hooks/useLiveData';
+import { useReading, useSkillProgress } from '../../hooks/useReading';
+import { recommendedLesson, recommendedLessonIn, trackPrerequisites } from '../../services/progression';
+import { getChapter, getItem, getModuleForLesson, LESSONS_IN_ORDER, MODULES, KANJI_ITEMS } from '../../curriculum/registry';
+import { TRACK_JA, TRACK_ORDER } from '../../curriculum/tracks';
+import { CONVERSATIONS } from '../../curriculum/conversations/data';
+import { GRAMMAR_POINTS } from '../../curriculum/grammar/points';
 import { ensureDailyMissions } from '../../game/missions/missionService';
 import { MISSIONS } from '../../game/missions/definitions';
-import { getCompanion } from '../../game/companions/definitions';
+import { friendshipProgress, getCompanion, pickLine } from '../../game/companions/definitions';
 import { getActiveProfileId } from '../../database/init';
-import { toLocalDateKey, formatDuration } from '../../utils/date';
+import { toLocalDateKey } from '../../utils/date';
+import { bucketFor } from '../../services/srs';
+import { petChallengeMode } from '../../services/dailyService';
+import { STAGE_INFO } from '../../services/stageService';
 import { CompanionScene } from '../../components/companion/CompanionScene';
+import { CompanionAvatar } from '../../components/companion/CompanionAvatar';
+import { PetBubble } from '../pets/PetBubble';
 import { Icon } from '../../components/shared/Icon';
 import { Loading, ProgressBar, Seal } from '../../components/shared/Bits';
+import { useDaily } from '../daily/useDaily';
+import { STEP_META } from '../daily/stepMeta';
 import './dashboard.css';
 
 function timeGreeting(hour: number): { ja: string; en: string } {
@@ -32,9 +35,8 @@ export default function DashboardPage() {
   const stats = useLearnerStats();
   const game = useGameState();
   const level = useLevel();
-  const missions = useTodayMissions();
-  const activity = useRecentActivity(5);
   const companion = useActiveCompanion();
+  const settings = useSettings();
 
   // Today's missions are generated on first visit each day (idempotent).
   useEffect(() => {
@@ -52,7 +54,8 @@ export default function DashboardPage() {
   if (!completed || !stats || !game || !level) return <Loading />;
 
   const next = recommendedLesson(completed);
-  const chapter = next ? getChapter(next.chapterId) : currentChapter(completed);
+  const chapter = next ? getChapter(next.chapterId) : undefined;
+  const track = next ? getModuleForLesson(next.id) : undefined;
   const lessonsDone = LESSONS_IN_ORDER.filter((l) => completed.has(l.id)).length;
   const preview = next
     ? next.itemIds
@@ -76,14 +79,14 @@ export default function DashboardPage() {
             <>
               <h1 className="dash-title">{isFresh ? 'Your first characters are waiting.' : next.title}</h1>
               <p className="text-soft">
-                {chapter?.region} · Lesson {LESSONS_IN_ORDER.indexOf(next) + 1} of {LESSONS_IN_ORDER.length}
+                {track?.trackLabel ?? track?.title} · {chapter?.title}
                 {next.summary ? ` · ${next.summary}` : ''}
               </p>
               {preview.length > 0 && (
                 <div className="dash-preview" aria-label="Characters in this lesson">
                   {preview.map((item) => (
                     <span key={item.id} className="dash-preview-kana kana" lang="ja">
-                      {item.kana}
+                      {item.kind === 'word' ? item.kana.slice(0, 2) : item.kana}
                     </span>
                   ))}
                 </div>
@@ -94,7 +97,7 @@ export default function DashboardPage() {
                   {isFresh ? 'Start lesson 1' : 'Continue learning'}
                 </Link>
                 {stats.reviewsDue > 0 && (
-                  <Link to="/practice/revision" className="btn btn-secondary btn-lg">
+                  <Link to="/flashcards?due=1" className="btn btn-secondary btn-lg">
                     Review {stats.reviewsDue} due
                   </Link>
                 )}
@@ -103,13 +106,13 @@ export default function DashboardPage() {
           ) : (
             <>
               <h1 className="dash-title">Every lesson is complete.</h1>
-              <p className="text-soft">Keep your memory fresh with revision and reading practice.</p>
+              <p className="text-soft">Keep your memory fresh with flashcards and conversations.</p>
               <div className="row">
-                <Link to="/practice/revision" className="btn btn-primary btn-lg">
-                  Revise {stats.reviewsDue > 0 ? `${stats.reviewsDue} due` : ''}
+                <Link to="/flashcards" className="btn btn-primary btn-lg">
+                  Flashcards {stats.reviewsDue > 0 ? `· ${stats.reviewsDue} due` : ''}
                 </Link>
-                <Link to="/practice/reading" className="btn btn-secondary btn-lg">
-                  Reading practice
+                <Link to="/read" className="btn btn-secondary btn-lg">
+                  Read a conversation
                 </Link>
               </div>
             </>
@@ -120,7 +123,7 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      <section className="dash-stats" aria-label="Your progress">
+      <section className="dash-stats" aria-label="Script mastery">
         <div className="stat">
           <span className="value">
             {stats.basicKanaLearned}
@@ -128,11 +131,28 @@ export default function DashboardPage() {
               /46
             </span>
           </span>
+          <ProgressBar value={stats.basicKanaLearned} max={46} label="Hiragana" />
           <span className="label">Basic hiragana learned</span>
         </div>
         <div className="stat">
-          <span className="value">{stats.kanaLearned + stats.wordsLearned}</span>
-          <span className="label">Characters &amp; words learned</span>
+          <span className="value">
+            {stats.basicKatakanaLearned}
+            <span className="text-faint" style={{ fontSize: 'var(--step-1)' }}>
+              /46
+            </span>
+          </span>
+          <ProgressBar value={stats.basicKatakanaLearned} max={46} label="Katakana" />
+          <span className="label">Basic katakana learned</span>
+        </div>
+        <div className="stat">
+          <span className="value">
+            {stats.kanjiLearned}
+            <span className="text-faint" style={{ fontSize: 'var(--step-1)' }}>
+              /{KANJI_ITEMS.length}
+            </span>
+          </span>
+          <ProgressBar value={stats.kanjiLearned} max={KANJI_ITEMS.length} label="Kanji" />
+          <span className="label">Kanji learned</span>
         </div>
         <div className="stat">
           <span className="value dash-streak">
@@ -140,114 +160,269 @@ export default function DashboardPage() {
             {game.streakCurrent}
           </span>
           <span className="label">
-            Day streak{game.streakFreezes > 0 ? ` · ${game.streakFreezes} freeze${game.streakFreezes > 1 ? 's' : ''}` : ''}
-          </span>
-        </div>
-        <div className="stat">
-          <span className="value">Lv {level.level}</span>
-          <ProgressBar value={level.intoLevel} max={level.needed} variant="xp" label="XP toward next level" />
-          <span className="label">
-            {level.intoLevel} / {level.needed} XP
+            Day streak{game.streakFreezes > 0 ? ` · ${game.streakFreezes} freeze${game.streakFreezes > 1 ? 's' : ''}` : ''} · Lv {level.level}
           </span>
         </div>
       </section>
 
       <div className="dash-grid">
-        <section className="card stack" aria-labelledby="missions-h">
-          <div className="section-title">
-            <h2 id="missions-h">Today's missions</h2>
-            <span className="text-faint small">New missions each day</span>
-          </div>
-          {!missions || missions.length === 0 ? (
-            <p className="text-soft">Missions are being prepared…</p>
-          ) : (
-            <ul className="mission-list">
-              {missions.map((m) => {
-                const def = MISSIONS.find((d) => d.id === m.missionId);
-                const done = Boolean(m.completedAt);
-                return (
-                  <li key={m.id} className={done ? 'done' : ''}>
-                    <div className="mission-head">
-                      <strong>{def?.title ?? m.missionId}</strong>
-                      {done ? (
-                        <Seal size={34} label="Mission complete" />
-                      ) : (
-                        <span className="small text-soft">
-                          {Math.min(m.progress, m.target)}/{m.target}
-                        </span>
-                      )}
-                    </div>
-                    {def && <p className="small text-soft">{def.description}</p>}
-                    {!done && <ProgressBar value={m.progress} max={m.target} label={`${def?.title ?? 'Mission'} progress`} />}
-                    {def && (
-                      <span className="small text-faint">
-                        Reward: {def.reward.xp} XP{def.reward.coins ? `, ${def.reward.coins} coins` : ''}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-
-        <section className="card stack" aria-labelledby="quick-h">
-          <h2 id="quick-h" style={{ fontSize: 'var(--step-1)' }}>
-            Practice
-          </h2>
-          <nav className="quick-links">
-            <Link to="/practice/revision" className="quick-link">
-              <Icon name="replay" />
-              <span>
-                <strong>Revision</strong>
-                <span className="small text-soft">{stats.reviewsDue > 0 ? `${stats.reviewsDue} characters are due` : 'Nothing due right now'}</span>
-              </span>
-            </Link>
-            <Link to="/chart" className="quick-link">
-              <Icon name="chart" />
-              <span>
-                <strong>Hiragana chart</strong>
-                <span className="small text-soft">See every character and your progress</span>
-              </span>
-            </Link>
-            <Link to="/writing" className="quick-link">
-              <Icon name="brush" />
-              <span>
-                <strong>Writing practice</strong>
-                <span className="small text-soft">Trace and write characters (optional)</span>
-              </span>
-            </Link>
-            <Link to="/adventure" className="quick-link">
-              <Icon name="map" />
-              <span>
-                <strong>Adventure map</strong>
-                <span className="small text-soft">{chapter ? `Now exploring ${chapter.region}` : 'Your journey'}</span>
-              </span>
-            </Link>
-          </nav>
-        </section>
-
-        <section className="card stack" aria-labelledby="recent-h">
-          <h2 id="recent-h" style={{ fontSize: 'var(--step-1)' }}>
-            Recent activity
-          </h2>
-          {!activity || activity.length === 0 ? (
-            <p className="text-soft">Your lessons and practice sessions will appear here.</p>
-          ) : (
-            <ul className="activity-list">
-              {activity.map((a) => (
-                <li key={a.id}>
-                  <span>{a.label}</span>
-                  <span className="small text-faint">
-                    {new Date(a.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                    {a.activeMs > 0 ? ` · ${formatDuration(a.activeMs)}` : ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <DailyCard />
+        <TracksCard completed={completed} />
+        <VocabularyCard />
+        <ReadingCard />
+        {settings.petEnabled && <PetCard />}
+        <MissionsCard />
       </div>
     </div>
+  );
+}
+
+function DailyCard() {
+  const { loaded, session, steps, complete } = useDaily();
+  if (!loaded) return null;
+  const done = steps.filter((s) => s.status !== 'todo').length;
+  const nextStep = steps.find((s) => s.status === 'todo');
+  const minutes = steps.reduce((m, s) => m + (s.minutes ?? 0), 0);
+  return (
+    <section className="card stack dash-daily" aria-labelledby="daily-h">
+      <div className="section-title">
+        <h2 id="daily-h">Daily practice</h2>
+        <span className="kana small text-faint" lang="ja">
+          きょう
+        </span>
+      </div>
+      {steps.length === 0 ? (
+        <p className="text-soft">Your daily plan starts after your first lesson.</p>
+      ) : complete ? (
+        <div className="row">
+          <Seal size={44} stamped label="Daily session complete" />
+          <span>Today’s session is done. See you tomorrow!</span>
+        </div>
+      ) : session ? (
+        <>
+          <ProgressBar value={done} max={steps.length} label="Daily session progress" />
+          <span className="small text-soft">
+            {done} of {steps.length} steps{nextStep ? ` · next: ${STEP_META[nextStep.kind].label.toLowerCase()}` : ''}
+          </span>
+          <Link to="/daily" className="btn btn-primary">
+            Continue today’s session
+          </Link>
+        </>
+      ) : (
+        <>
+          <ul className="dash-daily-steps" aria-label="Today’s plan">
+            {steps.map((s, i) => (
+              <li key={i} className="small">
+                <Icon name={STEP_META[s.kind].icon} size={16} /> {STEP_META[s.kind].label}
+                {s.optional ? <span className="text-faint"> (optional)</span> : null}
+              </li>
+            ))}
+          </ul>
+          <Link to="/daily" className="btn btn-primary">
+            Start · about {minutes} min
+          </Link>
+        </>
+      )}
+    </section>
+  );
+}
+
+function TracksCard({ completed }: { completed: ReadonlySet<string> }) {
+  const tracks = TRACK_ORDER.map((id) => MODULES.find((m) => m.id === id)).filter((m) => m !== undefined);
+  return (
+    <section className="card stack" aria-labelledby="tracks-h">
+      <div className="section-title">
+        <h2 id="tracks-h">Continue learning</h2>
+        <Link to="/learn" className="small">
+          All lessons
+        </Link>
+      </div>
+      <ul className="dash-tracks">
+        {tracks.map((m) => {
+          const lesson = recommendedLessonIn(m.id, completed);
+          const prereq = trackPrerequisites(m.id, completed);
+          const lessons = m.lessons;
+          const done = lessons.filter((l) => completed.has(l.id)).length;
+          return (
+            <li key={m.id}>
+              <Link to={lesson ? `/learn/${lesson.id}` : `/learn?track=${m.id}`} className={`dash-track ${lesson ? '' : 'is-idle'}`}>
+                <span className="dash-track-ja kana" lang="ja" aria-hidden="true">
+                  {TRACK_JA[m.id]}
+                </span>
+                <span className="dash-track-body">
+                  <strong>{m.trackLabel ?? m.title}</strong>
+                  <span className="small text-soft">
+                    {lesson ? lesson.title : prereq.length > 0 ? `Opens after ${prereq[0]!.title}` : done === lessons.length ? 'Complete' : 'Finish the current lesson first'}
+                  </span>
+                </span>
+                <span className="small text-faint">
+                  {done}/{lessons.length}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function VocabularyCard() {
+  const stats = useLearnerStats();
+  if (!stats) return null;
+  const now = Date.now();
+  const counts = { learning: 0, reviewing: 0, mastered: 0, due: 0 };
+  for (const [id, s] of stats.itemStats) {
+    if (s.box === undefined || getItem(id)?.kind !== 'word') continue;
+    const b = bucketFor(s.box);
+    if (b !== 'new') counts[b]++;
+    if (s.dueAt !== undefined && s.dueAt <= now) counts.due++;
+  }
+  return (
+    <section className="card stack" aria-labelledby="vocab-h">
+      <div className="section-title">
+        <h2 id="vocab-h">Vocabulary</h2>
+        <Link to="/flashcards" className="small">
+          Flashcards
+        </Link>
+      </div>
+      <dl className="dash-numbers">
+        <div>
+          <dt>Learned</dt>
+          <dd>{stats.wordsLearned}</dd>
+        </div>
+        <div>
+          <dt>Reviewing</dt>
+          <dd>{counts.learning + counts.reviewing}</dd>
+        </div>
+        <div>
+          <dt>Due now</dt>
+          <dd className={counts.due > 0 ? 'is-due' : ''}>{counts.due}</dd>
+        </div>
+        <div>
+          <dt>Mastered</dt>
+          <dd>{counts.mastered}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+function ReadingCard() {
+  const convos = useSkillProgress('conversation');
+  const completed = useCompletedLessons();
+  const { stage } = useReading();
+  if (!convos || !completed) return null;
+  const cleared = convos.filter((c) => c.completedAt).length;
+  const grammarDone = GRAMMAR_POINTS.filter((g) => completed.has(`gr-${g.id.slice(2)}`)).length;
+  const nextConvo = CONVERSATIONS.find((c) => !convos.some((p) => p.skillId === c.id && p.completedAt));
+  return (
+    <section className="card stack" aria-labelledby="reading-h">
+      <div className="section-title">
+        <h2 id="reading-h">Reading &amp; grammar</h2>
+        <span className="chip" title={STAGE_INFO[stage].description}>
+          Stage {stage}
+        </span>
+      </div>
+      <div className="stack" style={{ gap: 'var(--s-1)' }}>
+        <span className="small">
+          Conversations: {cleared}/{CONVERSATIONS.length}
+        </span>
+        <ProgressBar value={cleared} max={CONVERSATIONS.length} label="Conversations cleared" />
+      </div>
+      <div className="stack" style={{ gap: 'var(--s-1)' }}>
+        <span className="small">
+          Grammar patterns: {grammarDone}/{GRAMMAR_POINTS.length}
+        </span>
+        <ProgressBar value={grammarDone} max={GRAMMAR_POINTS.length} label="Grammar lessons completed" />
+      </div>
+      {nextConvo && (
+        <Link to={`/read/${nextConvo.id}`} className="btn btn-secondary">
+          Read: {nextConvo.title}
+        </Link>
+      )}
+    </section>
+  );
+}
+
+function PetCard() {
+  const companion = useActiveCompanion();
+  const stats = useLearnerStats();
+  const def = companion ? getCompanion(companion.companionId) : undefined;
+  const line = useMemo(() => (def && companion ? pickLine(def.lines.challengeIntro, friendshipProgress(companion.affection).level) : undefined), [def, companion]);
+  if (!companion || !def || !stats) return null;
+  const f = friendshipProgress(companion.affection);
+  const learned = stats.kanaLearned + stats.wordsLearned;
+  const mode = petChallengeMode(def.challenge, stats.kanjiLearned);
+  return (
+    <section className="card stack dash-pet" aria-labelledby="pet-h">
+      <div className="section-title">
+        <h2 id="pet-h">Your pet</h2>
+        <Link to="/collection" className="small">
+          All pets
+        </Link>
+      </div>
+      <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
+        <CompanionAvatar companionId={companion.companionId} outfitId={companion.outfitId} accessoryId={companion.accessoryId} size={84} />
+        <div className="stack" style={{ gap: 'var(--s-1)', minWidth: 0, flex: 1 }}>
+          <strong>
+            {companion.nickname ?? def.name} <span className="small text-soft">· {def.personality}</span>
+          </strong>
+          <span className="small text-soft">
+            {f.title}
+            {f.next !== null ? ` · ${f.current}/${f.next} friendship` : ''}
+          </span>
+          {f.next !== null && <ProgressBar value={f.current} max={f.next} label="Friendship" />}
+        </div>
+      </div>
+      {learned >= 5 && line ? (
+        <>
+          <div className="dash-pet-line">
+            <PetBubble line={line} />
+          </div>
+          <Link to={`/practice/${mode}`} className="btn btn-secondary">
+            <Icon name="paw" size={16} /> Take {companion.nickname ?? def.name}’s challenge
+          </Link>
+        </>
+      ) : (
+        <p className="small text-soft">Learn a few characters and {companion.nickname ?? def.name} will start setting you little challenges.</p>
+      )}
+    </section>
+  );
+}
+
+function MissionsCard() {
+  const missions = useTodayMissions();
+  return (
+    <section className="card stack" aria-labelledby="missions-h">
+      <div className="section-title">
+        <h2 id="missions-h">Today's missions</h2>
+      </div>
+      {!missions || missions.length === 0 ? (
+        <p className="text-soft">Missions are being prepared…</p>
+      ) : (
+        <ul className="mission-list">
+          {missions.map((m) => {
+            const def = MISSIONS.find((d) => d.id === m.missionId);
+            const done = Boolean(m.completedAt);
+            return (
+              <li key={m.id} className={done ? 'done' : ''}>
+                <div className="mission-head">
+                  <strong className="small">{def?.title ?? m.missionId}</strong>
+                  {done ? (
+                    <Seal size={30} label="Mission complete" />
+                  ) : (
+                    <span className="small text-soft">
+                      {Math.min(m.progress, m.target)}/{m.target}
+                    </span>
+                  )}
+                </div>
+                {!done && <ProgressBar value={m.progress} max={m.target} label={`${def?.title ?? 'Mission'} progress`} />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }

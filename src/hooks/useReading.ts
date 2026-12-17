@@ -42,7 +42,7 @@ export function useReading(): ReadingContext {
       basicHiragana: stats?.basicKanaLearned ?? 0,
       basicKatakana: stats?.basicKatakanaLearned ?? 0,
       kanjiLearned: stats?.kanjiLearned ?? 0,
-      grammarDone: grammarDone + (skills?.filter((s) => s.kind === 'grammar' && s.completedAt).length ?? 0),
+      grammarDone,
       conversationsDone,
       accuracy: stats?.recentAccuracy ?? null,
     });

@@ -45,6 +45,7 @@ export async function runGameTransaction<T>(
 export async function processEvents(tx: GameTx, events: readonly LearningEvent[]): Promise<void> {
   const meaningful = events.some((e) => e.type !== 'item_introduced');
   if (meaningful) await touchStreak(tx);
+  await growFriendship(tx, events);
   await trackMissions(tx, events);
   if (events.some((e) => e.type === 'lesson_completed')) await checkChapterCompletion(tx);
 
@@ -73,4 +74,29 @@ async function grantLevelRewards(tx: GameTx): Promise<void> {
       streakFreezes: levelUpStreakFreezes(l),
     });
   }
+}
+
+/** Friendship points for shared learning. Purely cosmetic: it unlocks pet lines and idle animations. */
+export function friendshipPoints(events: readonly LearningEvent[]): number {
+  let points = 0;
+  for (const e of events) {
+    if (e.type === 'lesson_completed') points += e.firstTime ? 5 : 2;
+    else if (e.type === 'quiz_completed' || e.type === 'revision_completed' || e.type === 'challenge_completed') points += 2;
+    else if (e.type === 'flashcards_completed') points += e.reviewed >= 5 ? 2 : 1;
+    else if (e.type === 'exercise_completed') points += 3;
+    else if (e.type === 'writing_completed') points += 1;
+    else if (e.type === 'daily_completed') points += 5;
+  }
+  return Math.min(points, 12);
+}
+
+async function growFriendship(tx: GameTx, events: readonly LearningEvent[]): Promise<void> {
+  const points = friendshipPoints(events);
+  if (points === 0) return;
+  const state = await db.gameState.get(tx.profileId);
+  if (!state) return;
+  const id = `${tx.profileId}:${state.activeCompanionId}`;
+  const pet = await db.companions.get(id);
+  if (!pet) return;
+  await db.companions.put({ ...pet, affection: (pet.affection ?? 0) + points });
 }

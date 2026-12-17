@@ -15,6 +15,10 @@ const ProgressPage = lazy(() => import('../features/progress/ProgressPage'));
 const AdventurePage = lazy(() => import('../features/adventure/AdventurePage'));
 const CollectionPage = lazy(() => import('../features/collection/CollectionPage'));
 const SettingsPage = lazy(() => import('../features/settings/SettingsPage'));
+const FlashcardsPage = lazy(() => import('../features/flashcards/FlashcardsPage'));
+const ReadPage = lazy(() => import('../features/reading/ReadPage'));
+const ConversationPage = lazy(() => import('../features/reading/ConversationPage'));
+const DailyPage = lazy(() => import('../features/daily/DailyPage'));
 
 function NotFound() {
   return (
@@ -46,6 +50,10 @@ export const routes = [
       { path: 'adventure', element: <AdventurePage /> },
       { path: 'collection', element: <CollectionPage /> },
       { path: 'settings', element: <SettingsPage /> },
+      { path: 'flashcards', element: <FlashcardsPage /> },
+      { path: 'read', element: <ReadPage /> },
+      { path: 'read/:conversationId', element: <ConversationPage /> },
+      { path: 'daily', element: <DailyPage /> },
       { path: '*', element: <NotFound /> },
     ],
   },

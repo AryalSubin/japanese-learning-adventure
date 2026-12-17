@@ -70,6 +70,13 @@ export function metricIncrements(events: readonly LearningEvent[]): Map<MissionM
       case 'challenge_completed':
         add('challenges');
         break;
+      case 'flashcards_completed':
+        add('revision_sessions');
+        add('questions_correct', e.known);
+        break;
+      case 'exercise_completed':
+        add('challenges');
+        break;
       default:
         break;
     }

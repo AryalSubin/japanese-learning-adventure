@@ -1,8 +1,8 @@
 import { motion } from 'motion/react';
-import type { CompanionDefinition } from '../../types/game';
 import { getCompanion, STARTER_COMPANION_ID } from '../../game/companions/definitions';
 import type { CompanionMood } from '../../stores/uiStore';
 import { companionMoods } from '../shared/motionPresets';
+import { ANCHORS, PetBody } from './PetArt';
 import './companion.css';
 
 interface Props {
@@ -22,12 +22,12 @@ interface Props {
  */
 export function CompanionAvatar({ companionId, outfitId, accessoryId, mood = 'idle', size = 160, still = false, title }: Props) {
   const def = getCompanion(companionId) ?? getCompanion(STARTER_COMPANION_ID)!;
-  const p = def.palette;
   const animate = still ? undefined : companionMoods[mood];
+  const a = ANCHORS[def.art];
 
   return (
     <motion.svg
-      className="companion-avatar"
+      className={`companion-avatar pet-${def.art} ${still ? 'is-still' : ''}`}
       width={size}
       height={size}
       viewBox="0 0 200 200"
@@ -36,195 +36,24 @@ export function CompanionAvatar({ companionId, outfitId, accessoryId, mood = 'id
       animate={animate}
       key={mood}
     >
-      <ellipse cx="100" cy="186" rx="56" ry="8" fill="rgb(42 38 34 / 0.12)" />
-      <Tail def={def} />
-      <Ears def={def} />
-      {/* Body */}
-      <path
-        d="M100 52c40 0 64 30 64 70 0 36-26 58-64 58s-64-22-64-58c0-40 24-70 64-70z"
-        fill={p.body}
-        stroke={p.outline}
-        strokeWidth="3.5"
-      />
-      <ellipse cx="100" cy="146" rx="38" ry="28" fill={p.belly} opacity="0.9" />
-      <Marking def={def} />
-      <Outfit id={outfitId} />
-      <Face def={def} mood={mood} hasGlasses={accessoryId === 'acc-glasses'} />
-      <Accessory id={accessoryId} />
+      <ellipse cx="100" cy="188" rx="58" ry="7" fill="rgb(42 38 34 / 0.12)" />
+      <PetBody def={def} mood={mood} />
+      <g transform={`translate(${a.neck.x - 100} ${a.neck.y - 136}) translate(100 136) scale(${a.neck.w / 100}) translate(-100 -136)`}>
+        <Outfit id={outfitId} />
+        <NeckAccessory id={accessoryId} />
+      </g>
+      {accessoryId === 'acc-glasses' && (
+        <g fill="rgb(255 255 255 / 0.25)" stroke="#2a2622" strokeWidth="3">
+          <circle cx={a.eyes.lx} cy={a.eyes.y} r="13" />
+          <circle cx={a.eyes.rx} cy={a.eyes.y} r="13" />
+          <path d={`M${a.eyes.lx + 13} ${a.eyes.y - 2}q${(a.eyes.rx - a.eyes.lx - 26) / 2} -6 ${a.eyes.rx - a.eyes.lx - 26} 0`} fill="none" />
+        </g>
+      )}
+      <g transform={`translate(${a.head.x} ${a.head.y}) scale(${a.head.s}) translate(-100 -62)`}>
+        <HeadAccessory id={accessoryId} />
+      </g>
     </motion.svg>
   );
-}
-
-function Ears({ def }: { def: CompanionDefinition }) {
-  const { body, accent, outline } = def.palette;
-  const stroke = { stroke: outline, strokeWidth: 3.5, strokeLinejoin: 'round' as const };
-  switch (def.ears) {
-    case 'pointy':
-      return (
-        <g>
-          <path d="M52 78 60 28l34 34z" fill={body} {...stroke} />
-          <path d="M148 78 140 28l-34 34z" fill={body} {...stroke} />
-          <path d="M62 66 65 42l16 16z" fill="#fff2e0" />
-          <path d="M138 66 135 42l-16 16z" fill="#fff2e0" />
-        </g>
-      );
-    case 'cat':
-      return (
-        <g>
-          <path d="M56 80 62 40l28 22z" fill={body} {...stroke} />
-          <path d="M144 80 138 40l-28 22z" fill={body} {...stroke} />
-          <path d="M64 68 66 50l12 10z" fill={accent} opacity="0.35" />
-          <path d="M136 68 134 50l-12 10z" fill="#e9a35b" opacity="0.8" />
-        </g>
-      );
-    case 'round':
-      return (
-        <g>
-          <circle cx="62" cy="64" r="17" fill={accent} {...stroke} />
-          <circle cx="138" cy="64" r="17" fill={accent} {...stroke} />
-        </g>
-      );
-    case 'long':
-      return (
-        <g>
-          <ellipse cx="74" cy="34" rx="13" ry="34" fill={def.palette.body} {...stroke} transform="rotate(-10 74 34)" />
-          <ellipse cx="126" cy="34" rx="13" ry="34" fill={def.palette.body} {...stroke} transform="rotate(10 126 34)" />
-          <ellipse cx="74" cy="36" rx="6" ry="24" fill={accent} opacity="0.45" transform="rotate(-10 74 36)" />
-          <ellipse cx="126" cy="36" rx="6" ry="24" fill={accent} opacity="0.45" transform="rotate(10 126 36)" />
-        </g>
-      );
-    case 'horns':
-      return (
-        <g fill={accent} {...stroke}>
-          <path d="M70 62c-6-12-4-26 6-34 0 12 4 20 10 26z" />
-          <path d="M130 62c6-12 4-26-6-34 0 12-4 20-10 26z" />
-        </g>
-      );
-    default:
-      return null;
-  }
-}
-
-function Tail({ def }: { def: CompanionDefinition }) {
-  const { body, belly, accent, outline } = def.palette;
-  const stroke = { stroke: outline, strokeWidth: 3.5, strokeLinejoin: 'round' as const };
-  switch (def.tail) {
-    case 'fluffy':
-      return (
-        <g>
-          <path d="M150 150c26-6 40-30 34-56-2 18-14 26-30 28z" fill={def.marking === 'mask' ? '#6c5440' : body} {...stroke} />
-          <path d="M176 104c6-6 8-12 8-10 2 12-2 22-8 28-2-6-2-12 0-18z" fill={def.marking === 'mask' ? '#3e3229' : belly} />
-        </g>
-      );
-    case 'round':
-      return <circle cx="160" cy="160" r="13" fill={belly} {...stroke} />;
-    case 'thin':
-      return (
-        <g>
-          <path d="M150 156c24 4 34-12 30-30" fill="none" stroke={outline} strokeWidth="11" strokeLinecap="round" />
-          <path d="M150 156c24 4 34-12 30-30" fill="none" stroke={body} strokeWidth="6" strokeLinecap="round" />
-          {def.ears === 'horns' && <path d="M174 120l12-6-2 14z" fill={accent} {...stroke} />}
-        </g>
-      );
-    case 'fin':
-      return <path d="M154 140c14-8 28-22 34-34-2 16 2 32 8 44-12-6-28-8-42-6z" fill={accent} {...stroke} />;
-    default:
-      return null;
-  }
-}
-
-function Marking({ def }: { def: CompanionDefinition }) {
-  const { accent } = def.palette;
-  switch (def.marking) {
-    case 'mask':
-      return (
-        <g fill="#3e3229" opacity="0.92">
-          <path d="M58 104c6-14 26-14 34-2-6 10-26 14-34 2z" />
-          <path d="M142 104c-6-14-26-14-34-2 6 10 26 14 34 2z" />
-        </g>
-      );
-    case 'spots':
-      return (
-        <g>
-          <path d="M126 62c14 2 26 12 30 26-12 2-26-4-32-14z" fill="#e9a35b" />
-          <path d="M60 80c8-8 18-10 24-6-4 8-14 12-24 6z" fill="#3b312b" opacity="0.85" />
-        </g>
-      );
-    case 'scales':
-      return (
-        <g fill="none" stroke={accent} strokeWidth="3" opacity="0.7">
-          {def.tail === 'fin' ? (
-            <>
-              <path d="M70 70c14-10 34-8 44 2-14 8-32 8-44-2z" fill={accent} stroke="none" />
-              <path d="M120 150c10-8 24-6 30 4-10 6-22 6-30-4z" fill={accent} stroke="none" />
-            </>
-          ) : (
-            <>
-              <path d="M84 162a8 8 0 0 1 16 0M100 162a8 8 0 0 1 16 0M92 150a8 8 0 0 1 16 0" />
-            </>
-          )}
-        </g>
-      );
-    case 'leaf':
-      return <path d="M100 52c-4-12 4-22 16-24-2 12-8 20-16 24z" fill="#56743a" />;
-    default:
-      return null;
-  }
-}
-
-function Face({ def, mood, hasGlasses }: { def: CompanionDefinition; mood: CompanionMood; hasGlasses: boolean }) {
-  const ink = def.marking === 'mask' ? '#1d1712' : '#2a2622';
-  const eyesClosed = mood === 'sleepy' || mood === 'cheer';
-  const cheek = def.marking === 'blush' ? 0.75 : 0.45;
-  return (
-    <g>
-      {eyesClosed ? (
-        <g fill="none" stroke={ink} strokeWidth="4" strokeLinecap="round">
-          <path d={mood === 'cheer' ? 'M68 108q8-10 16 0' : 'M68 108q8 6 16 0'} />
-          <path d={mood === 'cheer' ? 'M116 108q8-10 16 0' : 'M116 108q8 6 16 0'} />
-        </g>
-      ) : (
-        <g className="companion-eyes">
-          <ellipse cx="76" cy="106" rx="7" ry={mood === 'happy' ? 7 : 9} fill={def.marking === 'mask' ? '#fff8ec' : ink} />
-          <ellipse cx="124" cy="106" rx="7" ry={mood === 'happy' ? 7 : 9} fill={def.marking === 'mask' ? '#fff8ec' : ink} />
-          {def.marking === 'mask' && (
-            <>
-              <circle cx="76" cy="107" r="4.5" fill={ink} />
-              <circle cx="124" cy="107" r="4.5" fill={ink} />
-            </>
-          )}
-          <circle cx="78.5" cy="102.5" r="2.4" fill="#fff" />
-          <circle cx="126.5" cy="102.5" r="2.4" fill="#fff" />
-        </g>
-      )}
-      <ellipse cx="62" cy="124" rx="10" ry="6" fill="#f2a3b5" opacity={cheek} />
-      <ellipse cx="138" cy="124" rx="10" ry="6" fill="#f2a3b5" opacity={cheek} />
-      <Mouth mood={mood} ink={ink} />
-      {hasGlasses && (
-        <g fill="rgb(255 255 255 / 0.25)" stroke="#2a2622" strokeWidth="3">
-          <circle cx="76" cy="106" r="15" />
-          <circle cx="124" cy="106" r="15" />
-          <path d="M91 104q9-6 18 0" fill="none" />
-        </g>
-      )}
-    </g>
-  );
-}
-
-function Mouth({ mood, ink }: { mood: CompanionMood; ink: string }) {
-  switch (mood) {
-    case 'happy':
-    case 'cheer':
-      return <path d="M88 122q12 16 24 0z" fill="#c3352b" stroke={ink} strokeWidth="3" strokeLinejoin="round" />;
-    case 'sad':
-      return <path d="M90 130q10-8 20 0" fill="none" stroke={ink} strokeWidth="3.5" strokeLinecap="round" />;
-    case 'thinking':
-      return <ellipse cx="102" cy="126" rx="4" ry="5" fill={ink} />;
-    case 'sleepy':
-      return <path d="M94 126h12" stroke={ink} strokeWidth="3.5" strokeLinecap="round" />;
-    default:
-      return <path d="M92 122q8 8 16 0" fill="none" stroke={ink} strokeWidth="3.5" strokeLinecap="round" />;
-  }
 }
 
 function Outfit({ id }: { id: string | undefined }) {
@@ -276,7 +105,20 @@ function Outfit({ id }: { id: string | undefined }) {
   }
 }
 
-function Accessory({ id }: { id: string | undefined }) {
+/** Accessories worn at the neck, drawn in the shared neck space (centre 100,136, width 100). */
+function NeckAccessory({ id }: { id: string | undefined }) {
+  if (id !== 'acc-bell') return null;
+  return (
+    <g>
+      <path d="M56 136q44 14 88 0" fill="none" stroke="#c3352b" strokeWidth="7" strokeLinecap="round" />
+      <circle cx="100" cy="146" r="8" fill="#c49a2c" stroke="#8f6f17" strokeWidth="2" />
+      <path d="M96 148h8" stroke="#8f6f17" strokeWidth="2" />
+    </g>
+  );
+}
+
+/** Accessories worn on the head, drawn around (100, 62) and moved to each pet's head anchor. */
+function HeadAccessory({ id }: { id: string | undefined }) {
   switch (id) {
     case 'acc-sakura-pin':
       return (
@@ -285,14 +127,6 @@ function Accessory({ id }: { id: string | undefined }) {
             <ellipse key={a} cx="0" cy="-8" rx="6" ry="9" fill="#f4b6c6" stroke="#b55a74" strokeWidth="1.5" transform={`rotate(${a})`} />
           ))}
           <circle r="3.5" fill="#c49a2c" />
-        </g>
-      );
-    case 'acc-bell':
-      return (
-        <g>
-          <path d="M56 136q44 14 88 0" fill="none" stroke="#c3352b" strokeWidth="7" strokeLinecap="round" />
-          <circle cx="100" cy="146" r="8" fill="#c49a2c" stroke="#8f6f17" strokeWidth="2" />
-          <path d="M96 148h8" stroke="#8f6f17" strokeWidth="2" />
         </g>
       );
     case 'acc-hachimaki':

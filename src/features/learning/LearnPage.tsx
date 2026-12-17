@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router';
+import { TRACK_JA, TRACK_ORDER } from '../../curriculum/tracks';
 import { MODULES, chaptersOf, getItem, getLesson } from '../../curriculum/registry';
 import type { ModuleId } from '../../types/curriculum';
 import { computeChapterStates, computeLessonStates, recommendedLessonIn, trackPrerequisites } from '../../services/progression';
@@ -17,8 +18,6 @@ function lessonGlyph(itemId: string): string {
 }
 
 /** Learning tracks in the order they are shown. */
-export const TRACK_ORDER: readonly ModuleId[] = ['hiragana', 'katakana', 'vocabulary', 'kanji', 'grammar'];
-const TRACK_JA: Record<ModuleId, string> = { hiragana: 'ひらがな', katakana: 'カタカナ', vocabulary: 'ことば', kanji: 'かんじ', grammar: 'ぶんぽう' };
 
 export default function LearnPage() {
   const completed = useCompletedLessons();

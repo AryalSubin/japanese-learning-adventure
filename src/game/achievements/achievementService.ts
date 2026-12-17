@@ -3,7 +3,7 @@ import type { AchievementStats } from '../../types/game';
 import { ACHIEVEMENTS } from './definitions';
 import { grantReward, type GameTx } from '../rewards/rewardService';
 import { rewardKeys } from '../rewards/rules';
-import { BASIC_KANA_IDS, CHAPTERS, KANA_ITEMS } from '../../curriculum/registry';
+import { BASIC_KANA_IDS, BASIC_KATAKANA_IDS, CHAPTERS, KANA_ITEMS, getItem, getLesson } from '../../curriculum/registry';
 import { isChapterComplete } from '../../services/progression';
 import { levelFromXp } from '../xp/levels';
 
@@ -11,7 +11,7 @@ const KANA_IDS = new Set(KANA_ITEMS.map((k) => k.id));
 
 /** Computes achievement inputs from stored progress (never from UI state). */
 export async function computeAchievementStats(profileId: string): Promise<AchievementStats> {
-  const [progress, lessons, attempts, reviews, gameState, collections, missions] = await Promise.all([
+  const [progress, lessons, attempts, reviews, gameState, collections, missions, skills, reviewLogCount, daily] = await Promise.all([
     db.characterProgress.where('profileId').equals(profileId).toArray(),
     db.lessonProgress.where('[profileId+status]').equals([profileId, 'completed']).toArray(),
     db.quizAttempts.where('profileId').equals(profileId).toArray(),
@@ -19,6 +19,9 @@ export async function computeAchievementStats(profileId: string): Promise<Achiev
     db.gameState.get(profileId),
     db.collections.where('profileId').equals(profileId).toArray(),
     db.missionProgress.where('profileId').equals(profileId).toArray(),
+    db.skillProgress.where('profileId').equals(profileId).toArray(),
+    db.reviewLog.where('profileId').equals(profileId).count(),
+    db.dailySessions.where('profileId').equals(profileId).toArray(),
   ]);
   const learned = progress.filter((p) => p.learnedAt !== undefined);
   const completedLessonIds = new Set(lessons.map((l) => l.lessonId));
@@ -43,6 +46,14 @@ export async function computeAchievementStats(profileId: string): Promise<Achiev
     missionsCompleted: missions.filter((m) => m.completedAt !== undefined).length,
     bestSpeedScore: attempts.filter((a) => a.kind === 'speed').reduce((best, a) => Math.max(best, a.correct * 10), 0),
     level: levelFromXp(gameState?.xp ?? 0).level,
+    wordsLearned: learned.filter((p) => getItem(p.itemId)?.kind === 'word' && !p.itemId.startsWith('punct-')).length,
+    kanjiLearned: learned.filter((p) => getItem(p.itemId)?.kind === 'kanji').length,
+    basicKatakanaLearned: learned.filter((p) => BASIC_KATAKANA_IDS.has(p.itemId)).length,
+    conversationsCompleted: skills.filter((k) => k.kind === 'conversation' && k.completedAt !== undefined).length,
+    grammarCompleted: [...completedLessonIds].filter((id) => getLesson(id)?.type === 'grammar').length,
+    hardModeClears: skills.filter((k) => k.hardModeCleared).length,
+    flashcardReviews: reviewLogCount,
+    dailySessionsCompleted: daily.filter((d) => d.completedAt !== undefined).length,
   };
 }
 

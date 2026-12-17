@@ -31,30 +31,52 @@ export interface CatalogItem {
   unlocks: readonly UnlockCondition[];
 }
 
-export type EarSpec = 'none' | 'pointy' | 'round' | 'cat' | 'long' | 'horns';
-export type TailSpec = 'none' | 'fluffy' | 'round' | 'thin' | 'fin';
-export type MarkingSpec = 'none' | 'mask' | 'spots' | 'leaf' | 'scales' | 'blush';
+/** Which bespoke illustration a pet uses. Each has its own silhouette. */
+export type PetArt = 'shiba' | 'fox' | 'cat' | 'rabbit' | 'tanuki' | 'koi' | 'dragon' | 'penguin' | 'owl' | 'panda' | 'capybara';
+
+/**
+ * Something a pet says. `ja` is learner markup (furigana-ready) kept to
+ * beginner level; `en` is always present as the translation.
+ */
+export interface PetLine {
+  ja?: string;
+  en: string;
+  /** Lowest friendship level at which this line can appear (default 1). */
+  minFriendship?: number;
+}
+
+export type PetPersonality = 'energetic' | 'sarcastic' | 'riddler' | 'gentle' | 'trickster' | 'calm' | 'competitive' | 'curious' | 'wise' | 'foodie' | 'relaxed';
+
+export type PetChallengeKind = 'meaning' | 'kanji-hint' | 'spot-trick' | 'speed' | 'reading';
 
 /** Data-driven companion definition; the renderer composes SVG parts from it. */
 export interface CompanionDefinition extends CatalogItem {
   category: 'companion';
   species: string;
+  art: PetArt;
+  personality: PetPersonality;
+  /** One line on how this pet behaves. */
+  personalityNote: string;
+  /** Which kind of mini challenge this pet offers. */
+  challenge: PetChallengeKind;
   palette: {
     body: string;
     belly: string;
     accent: string;
     outline: string;
   };
-  ears: EarSpec;
-  tail: TailSpec;
-  marking: MarkingSpec;
-  /** Short lines the companion says in reactions. */
+  /** Lines by situation, in the pet's own voice. */
   lines: {
-    greet: readonly string[];
-    correct: readonly string[];
-    incorrect: readonly string[];
-    levelUp: readonly string[];
+    greet: readonly PetLine[];
+    correct: readonly PetLine[];
+    incorrect: readonly PetLine[];
+    encourage: readonly PetLine[];
+    levelUp: readonly PetLine[];
+    idle: readonly PetLine[];
+    challengeIntro: readonly PetLine[];
   };
+  /** Special lines for specific items (e.g. the Shiba when you learn 犬). */
+  itemLines?: Readonly<Record<string, PetLine>>;
 }
 
 /** Domain events emitted by learning services and consumed by game services. */
@@ -73,7 +95,10 @@ export type LearningEvent =
   | { type: 'quiz_completed'; kind: QuizKind; accuracy: number; total: number; correct: number }
   | { type: 'revision_completed'; count: number }
   | { type: 'writing_completed'; itemId: string; mode: WritingMode; score: number }
-  | { type: 'challenge_completed'; mode: PracticeMode; score: number; accuracy: number };
+  | { type: 'challenge_completed'; mode: PracticeMode; score: number; accuracy: number }
+  | { type: 'flashcards_completed'; mode: string; reviewed: number; known: number }
+  | { type: 'exercise_completed'; skillKind: 'grammar' | 'conversation'; skillId: string; accuracy: number; firstTime: boolean; hardMode: boolean }
+  | { type: 'daily_completed'; date: string };
 
 /** A single idempotent reward. `key` uniquely identifies the earning event. */
 export interface RewardGrant {
@@ -115,6 +140,14 @@ export interface AchievementStats {
   missionsCompleted: number;
   bestSpeedScore: number;
   level: number;
+  wordsLearned: number;
+  kanjiLearned: number;
+  basicKatakanaLearned: number;
+  conversationsCompleted: number;
+  grammarCompleted: number;
+  hardModeClears: number;
+  flashcardReviews: number;
+  dailySessionsCompleted: number;
 }
 
 export interface AchievementDefinition {

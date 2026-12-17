@@ -4,10 +4,10 @@ import type { QuizKind, QuizQuestion, QuizResult, RomajiAssist } from '../../typ
 import { initQuizSession, quizReducer, toQuizResult } from './quizSession';
 import { getItem } from '../../curriculum/registry';
 import { useSpeak, useSpeechStatus } from '../../hooks/useSpeech';
-import { useSettings, useSettingsLoaded, useActiveCompanion } from '../../hooks/useLiveData';
-import { useUiStore } from '../../stores/uiStore';
+import { useSettings, useSettingsLoaded } from '../../hooks/useLiveData';
+import { usePet } from '../pets/usePet';
+import { PetCorner } from '../pets/PetCorner';
 import { audioService } from '../../services/audioService';
-import { getCompanion } from '../../game/companions/definitions';
 import { Icon } from '../../components/shared/Icon';
 import { ProgressBar, SpeakButton } from '../../components/shared/Bits';
 import { stepTransition } from '../../components/shared/motionPresets';
@@ -39,17 +39,13 @@ const QUESTION_LABEL: Record<QuizQuestion['type'], string> = {
   'meaning-kanji': 'Which kanji means this?',
 };
 
-const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
-
 export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitMs, stopOnMistake, onFinish, onQuit }: Props) {
   const [state, dispatch] = useReducer(quizReducer, questions, (q) => initQuizSession(q, Date.now()));
   const settings = useSettings();
   const loadedSettings = useSettingsLoaded();
   const speak = useSpeak();
   const speechStatus = useSpeechStatus();
-  const react = useUiStore((s) => s.react);
-  const companion = useActiveCompanion();
-  const lines = companion ? getCompanion(companion.companionId)?.lines : undefined;
+  const pet = usePet();
   const finished = useRef(false);
   const [remaining, setRemaining] = useState(timeLimitMs ?? 0);
   const nextRef = useRef<HTMLButtonElement>(null);
@@ -99,13 +95,13 @@ export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitM
       const correct = choice === q.correctIndex;
       dispatch({ type: 'answer', choice, now: Date.now(), requeue: kind !== 'lesson' && !timeLimitMs && !stopOnMistake });
       audioService.play(correct ? 'correct' : 'incorrect');
-      react(correct ? 'happy' : 'sad', correct ? (pick(lines?.correct ?? []) ?? null) : (pick(lines?.incorrect ?? []) ?? null), 1600);
+      pet.reactTo(correct ? 'correct' : 'incorrect', { itemId: q.itemId, ms: 1800 });
       if (settings.autoPronounce && item && (item.speech ?? item.kana)) void speak(item.speech ?? item.kana);
       if (!correct && stopOnMistake) setTimeout(() => dispatch({ type: 'finish' }), 1400);
       // In speed mode, keep momentum on correct answers.
       if (correct && timeLimitMs) setTimeout(() => dispatch({ type: 'next', now: Date.now() }), 450);
     },
-    [q, state.phase, react, lines, settings.autoPronounce, item, speak, stopOnMistake, timeLimitMs, kind],
+    [q, state.phase, pet, settings.autoPronounce, item, speak, stopOnMistake, timeLimitMs, kind],
   );
 
   // Keyboard: 1–5 pick a choice, Enter/Space continues.
@@ -241,6 +237,7 @@ export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitM
           )}
         </motion.section>
       </AnimatePresence>
+      <PetCorner context="quiz" />
     </div>
   );
 }

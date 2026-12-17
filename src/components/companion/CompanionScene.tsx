@@ -5,12 +5,14 @@ import { DecorationArt, EnvironmentBackdrop, ENVIRONMENT_THEMES } from './SceneA
 import { useUiStore } from '../../stores/uiStore';
 import { useActiveCompanion, useGameState, useSettings } from '../../hooks/useLiveData';
 import { getCompanion } from '../../game/companions/definitions';
+import type { PetLine } from '../../types/game';
+import { PetBubble } from '../../features/pets/PetBubble';
 import './companion.css';
 
 const DECOR_SLOTS = ['8%', '70%', '84%'];
 
 /** The active companion in its chosen environment, with placed decorations. */
-export function CompanionScene({ height = 260, greeting }: { height?: number; greeting?: string | undefined }) {
+export function CompanionScene({ height = 260, greeting }: { height?: number; greeting?: PetLine | undefined }) {
   const state = useGameState();
   const companion = useActiveCompanion();
   const settings = useSettings();
@@ -30,7 +32,7 @@ export function CompanionScene({ height = 260, greeting }: { height?: number; gr
       })),
     [],
   );
-  const bubble = line ?? greeting;
+  const bubble = settings.petEnabled ? (line ?? greeting) : null;
 
   return (
     <div className="scene" style={{ height }}>
@@ -73,7 +75,7 @@ export function CompanionScene({ height = 260, greeting }: { height?: number; gr
       <AnimatePresence>
         {bubble && (
           <motion.div
-            key={bubble}
+            key={(bubble.ja ?? '') + bubble.en}
             className="companion-bubble"
             style={{ position: 'absolute', left: 'calc(50% + 4%)', top: '6%', zIndex: 3 }}
             initial={{ opacity: 0, y: 6, scale: 0.95 }}
@@ -81,7 +83,7 @@ export function CompanionScene({ height = 260, greeting }: { height?: number; gr
             exit={{ opacity: 0 }}
             aria-live="polite"
           >
-            {bubble}
+            <PetBubble line={bubble} />
           </motion.div>
         )}
       </AnimatePresence>

@@ -3,13 +3,14 @@ import { hiraganaModule } from './hiragana';
 import { vocabularyModule } from './vocabulary/beginner';
 import { katakanaModule } from './katakana';
 import { kanjiModule } from './kanji';
+import { grammarModule } from './grammar';
 
 /**
  * Central lookup over all curriculum modules. Engines (quiz, revision,
  * progression, adventure) depend on this registry, never on a specific
  * module, so new modules (katakana, kanji…) only need to be added here.
  */
-export const MODULES: readonly CurriculumModule[] = [hiraganaModule, vocabularyModule, katakanaModule, kanjiModule];
+export const MODULES: readonly CurriculumModule[] = [hiraganaModule, vocabularyModule, katakanaModule, kanjiModule, grammarModule];
 
 const itemMap = new Map<string, LearningItem>();
 const lessonMap = new Map<string, Lesson>();

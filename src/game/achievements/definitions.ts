@@ -1,6 +1,7 @@
 import type { AchievementDefinition } from '../../types/game';
 
 const has = (set: ReadonlySet<string>, id: string) => (set.has(id) ? 1 : 0);
+const done = (set: ReadonlySet<string>, id: string) => (set.has(id) ? 1 : 0);
 
 export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
   {
@@ -71,8 +72,8 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
   },
   {
     id: 'week-warrior', title: 'Week warrior', icon: '📅',
-    description: 'Study on 7 days in a row.',
-    reward: { xp: 80, coins: 80 },
+    description: 'Study on 7 days in a row. Kitsu the fox joins you.',
+    reward: { xp: 80, coins: 80, itemIds: ['companion-kitsu'] },
     progress: (s) => [Math.min(s.streakLongest, 7), 7],
   },
   {
@@ -128,6 +129,66 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     description: 'Reach player level 10.',
     reward: { xp: 0, coins: 150 },
     progress: (s) => [Math.min(s.level, 10), 10],
+  },
+  {
+    id: 'katakana-starter', title: 'Harbor lights', icon: '🌃',
+    description: 'Complete the first katakana chapter. Fuyu the penguin joins you.',
+    reward: { xp: 80, coins: 60, itemIds: ['companion-fuyu'] },
+    progress: (s) => [has(s.completedChapterIds, 'kt1-harbor'), 1],
+  },
+  {
+    id: 'katakana-master', title: 'Katakana master', icon: '🏮',
+    description: 'Learn all 46 basic katakana.',
+    reward: { xp: 100, coins: 80 },
+    progress: (s) => [Math.min(s.basicKatakanaLearned, 46), 46],
+  },
+  {
+    id: 'word-collector', title: 'Word collector', icon: '🗂️',
+    description: 'Learn 30 words. Pan the panda joins you.',
+    reward: { xp: 60, coins: 50, itemIds: ['companion-pan'] },
+    progress: (s) => [Math.min(s.wordsLearned, 30), 30],
+  },
+  {
+    id: 'first-kanji-pack', title: 'First kanji', icon: '☀️',
+    description: 'Finish your first kanji pack. Hakase the owl joins you.',
+    reward: { xp: 60, coins: 50, itemIds: ['companion-hakase'] },
+    progress: (s) => [done(s.completedLessonIds, 'kj-p1'), 1],
+  },
+  {
+    id: 'kanji-25', title: 'Kanji climber', icon: '⛰️',
+    description: 'Learn 25 kanji.',
+    reward: { xp: 100, coins: 80 },
+    progress: (s) => [Math.min(s.kanjiLearned, 25), 25],
+  },
+  {
+    id: 'conversation-five', title: 'Good listener', icon: '💬',
+    description: 'Complete 5 conversations. Yuzu the capybara joins you.',
+    reward: { xp: 80, coins: 60, itemIds: ['companion-yuzu'] },
+    progress: (s) => [Math.min(s.conversationsCompleted, 5), 5],
+  },
+  {
+    id: 'grammar-five', title: 'Sentence builder', icon: '🧩',
+    description: 'Complete 5 grammar lessons.',
+    reward: { xp: 80, coins: 60 },
+    progress: (s) => [Math.min(s.grammarCompleted, 5), 5],
+  },
+  {
+    id: 'hard-mode', title: 'No training wheels', icon: '🥋',
+    description: 'Clear a conversation in Hard Mode.',
+    reward: { xp: 60, coins: 60 },
+    progress: (s) => [Math.min(s.hardModeClears, 1), 1],
+  },
+  {
+    id: 'flashcard-fan', title: 'Card shark', icon: '🃏',
+    description: 'Review 100 flashcards.',
+    reward: { xp: 60, coins: 50 },
+    progress: (s) => [Math.min(s.flashcardReviews, 100), 100],
+  },
+  {
+    id: 'daily-habit', title: 'Daily habit', icon: '🍵',
+    description: 'Finish 5 daily practice sessions.',
+    reward: { xp: 60, coins: 50 },
+    progress: (s) => [Math.min(s.dailySessionsCompleted, 5), 5],
   },
 ];
 

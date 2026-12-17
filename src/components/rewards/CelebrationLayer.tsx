@@ -37,7 +37,7 @@ export function CelebrationLayer() {
     else if (summary.coins > 0) audioService.play('coin');
     if (big) {
       const def = companion ? getCompanion(companion.companionId) : undefined;
-      react('cheer', levelUp ? (def?.lines.levelUp[0] ?? 'Level up!') : null, 3000);
+      react('cheer', levelUp ? (def?.lines.levelUp[0] ?? { en: 'Level up!' }) : null, 3000);
     }
   }, [summary, levelUp, big, companion, react]);
 

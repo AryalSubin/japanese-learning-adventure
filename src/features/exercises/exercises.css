@@ -1,0 +1,267 @@
+.ex-runner {
+  display: grid;
+  gap: var(--s-4);
+  max-width: 46rem;
+  margin-inline: auto;
+  width: 100%;
+}
+.ex-card {
+  display: grid;
+  gap: var(--s-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  padding: clamp(var(--s-4), 4vw, var(--s-6));
+  box-shadow: var(--shadow-1);
+  min-width: 0;
+}
+.ex-card > .chip {
+  justify-self: start;
+}
+.ex-prompt {
+  font-size: var(--step-1);
+  margin: 0;
+}
+.ex-body {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+.ex-sentence {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+  padding: var(--s-4);
+  border-radius: var(--r-control);
+  background: var(--washi);
+  min-width: 0;
+}
+.ex-sentence > :first-child:not(.ex-speaker),
+.ex-sentence .jp-sentence {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.ex-speaker {
+  font-size: var(--step--1);
+  font-weight: 700;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  padding: 0.1rem 0.6rem;
+  align-self: center;
+}
+.ex-en {
+  margin: 0;
+  color: var(--text-soft);
+}
+.ex-options {
+  display: grid;
+  gap: var(--s-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+.ex-options .choice {
+  min-height: 3.25rem;
+  text-align: start;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+}
+.ex-options.is-ja .choice {
+  font-family: var(--font-kana);
+  font-size: var(--step-1);
+}
+.choice.is-picked {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+.choice.is-used {
+  opacity: 0.65;
+}
+.ex-why ul {
+  margin: var(--s-2) 0 0;
+  padding-inline-start: 1.2rem;
+  display: grid;
+  gap: var(--s-1);
+}
+.ex-why summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ex-next {
+  justify-content: flex-end;
+}
+
+/* Word order */
+.ex-answer-line {
+  min-height: 4rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-3);
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--washi);
+}
+.ex-answer-line.is-right {
+  border-style: solid;
+  border-color: var(--correct);
+}
+.ex-answer-line.is-wrong {
+  border-style: solid;
+  border-color: var(--wrong);
+}
+.ex-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.ex-tile {
+  font-family: var(--font-kana);
+  font-size: var(--step-1);
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--r-control);
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  box-shadow: 0 2px 0 var(--line-strong);
+  cursor: pointer;
+  transition: transform 0.12s var(--ease-out);
+}
+.ex-tile:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.ex-tile:disabled {
+  cursor: default;
+}
+.ex-tile.is-placed {
+  background: var(--kin-soft);
+}
+.ex-tile.is-ghost {
+  opacity: 0.25;
+  box-shadow: none;
+  border-style: dashed;
+  cursor: default;
+}
+
+/* Find the mistake */
+.ex-mistake {
+  font-size: var(--step-2);
+}
+.ex-mistake button {
+  font: inherit;
+}
+.jp-mark-picked {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Match */
+.ex-match {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-3);
+}
+@media (max-width: 36rem) {
+  .ex-match {
+    grid-template-columns: 1fr;
+  }
+}
+.ex-match-col {
+  display: grid;
+  gap: var(--s-2);
+  align-content: start;
+}
+.ex-match-col .choice {
+  text-align: start;
+  justify-content: flex-start;
+  gap: var(--s-2);
+}
+.ex-pair-tag {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  border-radius: var(--r-pill);
+  background: var(--kin-soft);
+  font-size: var(--step--1);
+  font-weight: 700;
+  font-family: var(--font-ui);
+  flex: none;
+}
+.ex-match-answers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-1);
+}
+
+/* Grammar lesson */
+.grammar-lesson {
+  display: grid;
+  gap: var(--s-5);
+  max-width: 46rem;
+  margin-inline: auto;
+  width: 100%;
+}
+.grammar-pattern {
+  font-family: var(--font-kana);
+  font-size: var(--step-3);
+  text-align: center;
+  padding: var(--s-4);
+  border-radius: var(--r-card);
+  background: var(--kin-soft);
+  overflow-wrap: anywhere;
+}
+.grammar-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  justify-content: center;
+}
+.grammar-part {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-1);
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-control);
+  background: var(--washi);
+  border: 1px solid var(--line);
+  max-width: 11rem;
+  text-align: center;
+}
+.grammar-part .jp {
+  font-size: var(--step-2);
+}
+.grammar-part small {
+  color: var(--text-soft);
+}
+.grammar-examples {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-3);
+}
+.grammar-examples li {
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: flex;
+  gap: var(--s-3);
+  align-items: flex-start;
+}
+.grammar-examples li > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.grammar-tip {
+  padding: var(--s-3) var(--s-4);
+  border-inline-start: 4px solid var(--kin);
+  background: var(--kin-soft);
+  border-radius: var(--r-chip);
+}

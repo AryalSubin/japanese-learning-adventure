@@ -179,6 +179,8 @@ export function kanaToRomaji(input: string, opts: RomajiOptions = {}): string {
  * input is romanised first, so "いぬ", "inu" and "INU" all compare equal.
  */
 export function canonicalRomaji(input: string): string {
+  // Text with kanji has no reliable romanisation here: compare it exactly instead.
+  if ([...input].some(isKanji)) return '';
   const romaji = [...input].some(isKana) ? kanaToRomaji(input.trim(), { macrons: false }) : input;
   return romaji
     .toLowerCase()
@@ -195,6 +197,8 @@ export function canonicalRomaji(input: string): string {
 
 /** True when a typed answer matches a romaji or kana answer, ignoring spacing, case and long-vowel spelling. */
 export function typedAnswerMatches(typed: string, ...accepted: string[]): boolean {
+  const exact = typed.trim().replace(/\s+/g, '');
+  if (exact && accepted.some((a) => a && a.replace(/\s+/g, '') === exact)) return true;
   const t = canonicalRomaji(typed);
   if (!t) return false;
   return accepted.some((a) => a && canonicalRomaji(a) === t);
