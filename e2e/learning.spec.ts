@@ -37,3 +37,48 @@ test('unknown routes show a helpful page', async ({ page }) => {
   await page.goto('/does-not-exist');
   await expect(page.getByText("This page doesn't exist.")).toBeVisible();
 });
+
+test('the new learning pages open without errors', async ({ page }) => {
+  for (const [url, heading] of [
+    ['/flashcards', /Flashcards/],
+    ['/read', /^Read/],
+    ['/read/c-meet', /はじめまして/],
+    ['/daily', /Daily session/],
+    ['/collection', /Pets & items/],
+    ['/learn?track=grammar', /Lessons/],
+  ] as const) {
+    await page.goto(url);
+    await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible();
+    await expect(page.getByText('This page ran into a problem')).toHaveCount(0);
+  }
+});
+
+test('a conversation can be answered and its result is saved', async ({ page }) => {
+  await page.goto('/read/c-greet');
+  await page.getByRole('button', { name: /Answer \d+ questions/ }).click();
+  for (let i = 0; i < 10; i++) {
+    const next = page.getByRole('button', { name: /^(Next|See results)/ });
+    if (await page.getByRole('heading', { name: 'Worth another look' }).or(page.getByText(/of \d+ correct/)).first().isVisible()) break;
+    const choice = page.locator('.ex-options .choice:not([disabled])').first();
+    if (await choice.isVisible()) {
+      await choice.click();
+      const reveal = page.getByRole('button', { name: 'Show the answer' });
+      if (await reveal.isVisible()) await reveal.click();
+    } else {
+      // Matching: pair each Japanese line with any free meaning, then check.
+      const left = page.locator('.ex-match-col').first().locator('.choice');
+      const right = page.locator('.ex-match-col').nth(1).locator('.choice');
+      const n = await left.count();
+      for (let k = 0; k < n; k++) {
+        await left.nth(k).click();
+        await right.nth(k).click();
+      }
+      await page.getByRole('button', { name: 'Check' }).click();
+    }
+    await next.click();
+    await page.waitForTimeout(400); // let the previous card animate out
+  }
+  await expect(page.getByText(/of \d+ correct/)).toBeVisible();
+  await page.goto('/read');
+  await expect(page.getByText(/conversations cleared/)).toBeVisible();
+});

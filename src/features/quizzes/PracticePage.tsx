@@ -34,6 +34,11 @@ const DRILLS: ModeCard[] = [
   { mode: 'recognition', title: 'Romaji-free', ja: 'ひらがな だけ', description: 'Recognition without romaji hints. Help stays one tap away.', icon: 'eye', query: '?nohints=1' },
 ];
 
+const SCRIPTS: ModeCard[] = [
+  { mode: 'katakana', title: 'Katakana', ja: 'カタカナ', description: 'The katakana you have learned, both directions.', icon: 'learn' },
+  { mode: 'kanji', title: 'Kanji', ja: 'かんじ', description: 'Meanings and readings of the kanji you have studied.', icon: 'brush' },
+];
+
 const CHALLENGES: ModeCard[] = [
   { mode: 'speed', title: 'Speed challenge', ja: 'はやい', description: '60 seconds. How many can you get right? Optional and never affects progress.', icon: 'timer' },
   { mode: 'perfect', title: 'Perfect streak', ja: 'れんぞく', description: 'Keep going until your first mistake.', icon: 'star' },
@@ -106,6 +111,63 @@ export default function PracticePage() {
           {DRILLS.map((m) =>
             card(m, (m.mode === 'vocabulary' || m.mode === 'reading' || m.mode === 'garden' || m.mode === 'listen') && stats.readableWordIds.length > 0 ? `${stats.readableWordIds.length} words` : undefined),
           )}
+        </div>
+      </section>
+      {(stats.katakanaLearned > 0 || stats.kanjiLearned > 0) && (
+        <section className="practice-section">
+          <h2>Katakana &amp; kanji</h2>
+          <div className="mode-grid">
+            {SCRIPTS.filter((m) => (m.mode === 'katakana' ? stats.katakanaLearned > 0 : stats.kanjiLearned > 0)).map((m) =>
+              card(m, m.mode === 'katakana' ? `${stats.katakanaLearned} learned` : `${stats.kanjiLearned} learned`),
+            )}
+          </div>
+        </section>
+      )}
+      <section className="practice-section">
+        <h2>More ways to practise</h2>
+        <div className="mode-grid">
+          <Link to="/flashcards" className="mode-card">
+            <span className="mode-icon" aria-hidden="true">
+              <Icon name="cards" />
+            </span>
+            <span className="mode-text">
+              <span className="mode-title">
+                <strong>Flashcards</strong>
+                <span className="kana small text-soft" lang="ja">
+                  カード
+                </span>
+              </span>
+              <span className="small text-soft">Seven card modes, 20 topics, spaced review.</span>
+            </span>
+          </Link>
+          <Link to="/read" className="mode-card">
+            <span className="mode-icon" aria-hidden="true">
+              <Icon name="chat" />
+            </span>
+            <span className="mode-text">
+              <span className="mode-title">
+                <strong>Conversations</strong>
+                <span className="kana small text-soft" lang="ja">
+                  よむ
+                </span>
+              </span>
+              <span className="small text-soft">Read everyday dialogues and answer questions.</span>
+            </span>
+          </Link>
+          <Link to="/daily" className="mode-card">
+            <span className="mode-icon" aria-hidden="true">
+              <Icon name="sun" />
+            </span>
+            <span className="mode-text">
+              <span className="mode-title">
+                <strong>Daily session</strong>
+                <span className="kana small text-soft" lang="ja">
+                  まいにち
+                </span>
+              </span>
+              <span className="small text-soft">A balanced 10–20 minute plan for today.</span>
+            </span>
+          </Link>
         </div>
       </section>
       <section className="practice-section">

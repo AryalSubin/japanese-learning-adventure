@@ -18,6 +18,7 @@ import {
 } from '../../services/flashcardEngine';
 import { saveFlashcardSession, type FlashcardReview } from '../../services/flashcardService';
 import { useLearnerStats } from '../../hooks/useLiveData';
+import type { LearnerStats } from '../../services/statsService';
 import { useReading } from '../../hooks/useReading';
 import { useSpeak } from '../../hooks/useSpeech';
 import { useUiStore } from '../../stores/uiStore';
@@ -114,13 +115,24 @@ export default function FlashcardsPage() {
       <PageHeader title="Flashcards" ja="たんごカード">
         Quick, repeatable review. Cards you miss come back in the same session; cards you know come back later, at growing intervals.
       </PageHeader>
-      <FlashcardSetup setup={setup} setSetup={setSetup} onStart={start} studiedKanji={studiedKanji} />
+      <FlashcardSetup stats={stats} setup={setup} setSetup={setSetup} onStart={start} studiedKanji={studiedKanji} />
     </div>
   );
 }
 
-function FlashcardSetup({ setup, setSetup, onStart, studiedKanji }: { setup: Setup; setSetup: (s: Setup) => void; onStart: (s: Setup) => void; studiedKanji: ReadonlySet<string> }) {
-  const stats = useLearnerStats()!;
+function FlashcardSetup({
+  stats,
+  setup,
+  setSetup,
+  onStart,
+  studiedKanji,
+}: {
+  stats: LearnerStats;
+  setup: Setup;
+  setSetup: (s: Setup) => void;
+  onStart: (s: Setup) => void;
+  studiedKanji: ReadonlySet<string>;
+}) {
   const { knowledge } = useReading();
   const now = Date.now();
   const modeInfo = FLASHCARD_MODES.find((m) => m.id === setup.mode)!;

@@ -280,3 +280,6 @@
   max-height: 50vh;
   overflow: auto;
 }
+.reading-toggles {
+  flex: 1 1 auto;
+}

@@ -47,15 +47,22 @@ export default function AdventurePage() {
 
   const chapterStates = computeChapterStates(completed);
   const lessonStates = computeLessonStates(completed);
-  const current = recommendedLesson(completed);
+  // The map is the main journey (hiragana, then words); other tracks live on the Learn page.
+  const journey = CHAPTERS.filter((c) => c.moduleId === 'hiragana' || c.moduleId === 'vocabulary');
+  const journeyIds = new Set(journey.flatMap((c) => c.lessonIds));
+  const next = recommendedLesson(completed);
+  const current = next && journeyIds.has(next.id) ? next : undefined;
 
   return (
     <div className="page adventure-page">
       <PageHeader title="Adventure map" ja="ちず">
         Every lesson moves you along the road. Finish a region to earn its reward, and look out for items left along the path.
       </PageHeader>
+      <p className="small text-soft" style={{ marginTop: 'calc(-1 * var(--s-4))', marginBottom: 'var(--s-5)' }}>
+        This road follows hiragana and your first words. Katakana, kanji and grammar have their own tracks on the <Link to="/learn">Learn</Link> page.
+      </p>
       <div className="adventure-map">
-        {CHAPTERS.map((chapter) => (
+        {journey.map((chapter) => (
           <Region
             key={chapter.id}
             chapter={chapter}

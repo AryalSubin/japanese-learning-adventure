@@ -40,11 +40,11 @@ function Section({ title, description, children }: { title: string; description?
   );
 }
 
-function Switch({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
+function Switch({ label, hint, checked, disabled, onChange }: { label: string; hint?: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
-    <div className="setting-row">
+    <div className="setting-row" style={disabled ? { opacity: 0.55 } : undefined}>
       <label className="switch">
-        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
         <span className="track" />
         <span className="stack" style={{ gap: 0 }}>
           <span className="field-label">{label}</span>
@@ -142,6 +142,73 @@ export default function SettingsPage() {
         />
       </Section>
 
+      <Section title="Reading help" description="How Japanese text is shown in conversations, grammar and exercises. “Match my level” fades help as you improve; you can override each one.">
+        <Segmented
+          label="Romaji"
+          value={settings.readingRomaji}
+          options={[
+            ['auto', 'Match my level'],
+            ['on', 'Show'],
+            ['off', 'Hide'],
+          ]}
+          onChange={(readingRomaji) => update({ readingRomaji })}
+        />
+        <Segmented
+          label="Furigana (readings over kanji)"
+          value={settings.readingFurigana}
+          options={[
+            ['auto', 'Match my level'],
+            ['on', 'Show'],
+            ['off', 'Hide'],
+          ]}
+          onChange={(readingFurigana) => update({ readingFurigana })}
+        />
+        <Segmented
+          label="English translations"
+          value={settings.readingTranslation}
+          options={[
+            ['auto', 'Match my level'],
+            ['on', 'Show'],
+            ['off', 'After I answer'],
+          ]}
+          onChange={(readingTranslation) => update({ readingTranslation })}
+        />
+        <Switch label="Word meanings under lines" checked={settings.readingVocab} onChange={(readingVocab) => update({ readingVocab })} />
+        <Switch label="Grammar hints" checked={settings.readingGrammar} onChange={(readingGrammar) => update({ readingGrammar })} />
+        <Switch label="Character and culture notes" checked={settings.readingNotes} onChange={(readingNotes) => update({ readingNotes })} />
+        <Switch
+          label="Hard Mode"
+          hint="Japanese only: no furigana, romaji, translations or hints until you have answered. Everything is revealed afterwards."
+          checked={settings.hardMode}
+          onChange={(hardMode) => update({ hardMode })}
+        />
+      </Section>
+
+      <Section title="Daily session">
+        <Segmented
+          label="Session length"
+          value={String(settings.dailyMinutes) as '10' | '15' | '20'}
+          options={[
+            ['10', '10 minutes'],
+            ['15', '15 minutes'],
+            ['20', '20 minutes'],
+          ]}
+          onChange={(v) => update({ dailyMinutes: Number(v) })}
+        />
+      </Section>
+
+      <Section title="Study pet" description="Pets are company, never a requirement: every lesson works the same with them turned off.">
+        <Switch label="Show my pet" checked={settings.petEnabled} onChange={(petEnabled) => update({ petEnabled })} />
+        <Switch
+          label="Pet joins quizzes and exercises"
+          hint="A small corner companion that reacts to your answers. You can also hide it for one session from the corner."
+          checked={settings.petInExercises}
+          disabled={!settings.petEnabled}
+          onChange={(petInExercises) => update({ petInExercises })}
+        />
+        <Switch label="Compact pet" hint="A smaller pet that takes less space." checked={settings.petCompact} disabled={!settings.petEnabled} onChange={(petCompact) => update({ petCompact })} />
+      </Section>
+
       <Section title="Pronunciation voice" description="Speech uses the voices installed on your device and works offline when the voice is local.">
         <p className={`notice ${speechStatus === 'ready' ? 'info' : speechStatus === 'loading' ? 'info' : ''}`}>{SPEECH_MESSAGES[speechStatus]}</p>
         {voices.length > 0 && (
@@ -220,7 +287,7 @@ export default function SettingsPage() {
 
       <Section title="About">
         <p className="small text-soft">
-          Japanese Learning Adventure, version {__APP_VERSION__}. Runs entirely in your browser: no account, no server, no tracking. Stroke order data from KanjiVG (CC BY-SA 3.0).
+          Japanese Learning Adventure, version {__APP_VERSION__}. Runs entirely in your browser: no account, no server, no tracking. Stroke order data from KanjiVG (CC BY-SA 3.0). Conversations, characters and pets are original to this app.
         </p>
       </Section>
     </div>

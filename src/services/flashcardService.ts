@@ -24,8 +24,7 @@ export interface FlashcardReview {
  * activity, streak, missions and a small capped XP reward.
  *
  * A card graded "again" and then answered later in the same session counts
- * once as a miss for its schedule (the last grade decides the interval, the
- * miss still counts as a lapse).
+ * once as a miss for its schedule: it restarts short (at most "hard").
  */
 export async function saveFlashcardSession(reviews: readonly FlashcardReview[], mode: string, activeMs: number, now = Date.now()): Promise<RewardSummary> {
   if (reviews.length === 0) throw new Error('No reviews to save');
@@ -57,11 +56,12 @@ export async function saveFlashcardSession(reviews: readonly FlashcardReview[], 
       await db.characterProgress.put(rec);
       if (firstLearn) events.push({ type: 'item_learned' as const, itemId });
 
-      // Schedule: a miss resets first, then the final grade applies.
+      // Schedule: a miss resets first, then the final grade applies, capped at
+      // "hard" so a card missed in this session comes back sooner.
       const existing = await db.reviewItems.get(id);
       let state = existing ?? { ...initialReviewState(now), dueAt: now };
       if (missed && final !== 'again') state = scheduleGraded(state, 'again', now);
-      state = scheduleGraded(state, final, now);
+      state = scheduleGraded(state, missed && final !== 'again' ? 'hard' : final, now);
       const record: ReviewItemRecord = {
         id,
         profileId: tx.profileId,

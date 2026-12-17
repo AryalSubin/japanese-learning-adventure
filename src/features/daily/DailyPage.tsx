@@ -62,7 +62,7 @@ export default function DailyPage() {
             ) : (
               <div className="stack" style={{ gap: 'var(--s-2)', flex: 1 }}>
                 <strong>
-                  Today’s plan · about {total} minutes · {required.length} steps
+                  Today’s plan · about {total} minutes · {required.length} {required.length === 1 ? "step" : "steps"}
                 </strong>
                 <div className="row" role="group" aria-label="Session length">
                   <span className="small text-soft">Length:</span>

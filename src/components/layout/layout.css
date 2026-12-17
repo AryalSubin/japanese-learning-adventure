@@ -253,3 +253,17 @@
   margin-top: var(--s-2);
   font-size: var(--step--2, 0.8rem);
 }
+
+/* Short screens: keep every rail item visible without scrolling. */
+@media (max-height: 880px) {
+  .app-rail {
+    gap: var(--s-2);
+    padding: var(--s-2) 0;
+  }
+  .rail-ja {
+    display: none;
+  }
+  .rail-item {
+    padding: 6px var(--s-1);
+  }
+}

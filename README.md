@@ -81,32 +81,37 @@ Progress is stored per origin, and every Pages project site of one account share
 
 ## How learning works
 
-- **Curriculum:**
-  - Chapter 1: the 46 basic hiragana, in lessons of about five following the chart rows.
-  - Chapter 2: dakuten and handakuten.
-  - Chapter 3: yōon (きゃ, しゅ …).
-  - Chapter 4: pronunciation rules (small っ, long vowels, particles は/へ/を, punctuation, whispered vowels, ん before vowels).
-  - Chapter 5: beginner vocabulary and short readings.
+- **Five tracks**, each with its own lessons, opened by earlier progress (Learn page tabs):
+  - **Hiragana:** the 46 basic characters in chart rows, then dakuten/handakuten, yōon and pronunciation rules (small っ, long vowels, particles は/へ/を, punctuation).
+  - **Katakana** (after the first hiragana chapter): basic characters, look-alikes (シ/ツ, ソ/ン, ク/ケ/タ), dakuten, small ャュョ, small ッ, the long-vowel mark ー, combinations for foreign sounds (ファ, ティ…), loanwords and names.
+  - **First words** (after hiragana): beginner vocabulary and short readings. Words are stored in kana but shown in their natural spelling (パン, 猫) once you can read it.
+  - **Kanji** (after hiragana): 50 beginner kanji in packs of five, each with meaning, on/kun readings, stroke count, a step-by-step stroke player, parts, a memory aid kept separate from real etymology, words and example sentences with furigana.
+  - **Grammar** (after the second hiragana chapter): 13 short lessons from A は B です to the て-form, each with a pattern, explanation, sentence breakdown, examples and explained exercises.
 
-  Romanisation is modified Hepburn throughout. Every example word uses only characters already taught, and an automated test checks every romanisation against an independent converter.
-- **Lessons** introduce each character with its sound, an original memory hook, an animated stroke order, example words and a quick check. A match-the-pairs exercise follows, then a quiz. **Scoring 80% or more passes the lesson** and unlocks the next one. Writing practice is always optional and never blocks progress.
-- **Revision** uses a Leitner spaced-repetition system: six boxes reviewed after 10 minutes, 1, 3, 7, 14 and 30 days. Wrong answers move a character back. Revision sessions pick due items, weighted towards your mistakes.
-- **Romaji help** fades as your accuracy grows (or set it yourself). When hidden, it's always one tap away.
-- **Writing practice** has two modes: *trace* over a guide, or write *freehand*. Feedback compares your strokes to the model for size, position, proportions, stroke count, direction, start points and order. It's an approximate guide, not handwriting recognition.
-- **Game layer:** XP and levels, coins, 21 achievements, 7 companions, a cosmetic shop (fixed prices, no random loot boxes), map collectibles, three daily missions, and a gentle streak with freezes. Every reward is recorded once in a reward ledger, so retries and double clicks can't grant duplicates.
+  Romanisation is modified Hepburn throughout. Every example word uses only characters already taught, and automated tests check romanisation, readings and furigana alignment.
+- **Lessons** introduce each item, then a matching exercise and a quiz. **Scoring 80% or more passes a kana/word lesson** (70% for grammar) and unlocks the next one. Writing practice is always optional.
+- **Conversations (Read):** 17 everyday scenes with a recurring cast (Hana, Ren, Mika, Sora and Mori-sensei) in polite and casual Japanese, with independent, remembered switches for romaji, furigana, English, word meanings, grammar hints and character notes. **Hard Mode** shows Japanese only until you answer. Each scene ends with comprehension, reply, particle, word-order, find-the-mistake and matching questions; every answer is explained, including why the other choices are wrong.
+- **Flashcards:** seven modes (Japanese → meaning, English → Japanese, romaji → Japanese, katakana words, kanji, listening, mixed), 20 topics, flip/choose/type answers, Easy/Medium/Hard/Still-learning grading, missed cards repeated in the same session, and a review history.
+- **Spaced repetition** (Leitner, six boxes: 10 minutes, 1, 3, 7, 14, 30 days) is shared by quizzes and flashcards. Hard keeps a card close (about a day), Good moves it on, Easy jumps ahead, a miss restarts it.
+- **Learner stages** (1–5) fade help as you prove yourself: romaji first, then furigana for kanji you know, then translations until after you answer. Every setting can be overridden.
+- **Daily session:** a 10, 15 or 20-minute plan (review, something new, script practice, a sentence pattern, a conversation and an optional pet challenge). Steps tick themselves off as you finish them and can be skipped.
+- **Pets:** 11 original pets (Shiba, cat, fox, rabbit, tanuki, koi, dragon, penguin, owl, panda, capybara) with their own personalities and lines in Japanese with translations. Friendship grows as you study; new pets unlock through milestones (first katakana chapter, 30 words, first kanji pack, five conversations, a week's streak…) or coins. They never gate learning and can be turned off, shrunk or dismissed.
+- **Game layer:** XP and levels, coins, achievements, a cosmetic shop (fixed prices, no random loot boxes), map collectibles, three daily missions, and a gentle streak with freezes. Every reward is recorded once in a reward ledger, so retries and double clicks can't grant duplicates.
 
 ## Architecture
 
 ```
 src/
   app/            router (code-split pages) and providers (database gate, motion prefs)
-  curriculum/     static, typed lesson content + registry (hiragana, vocabulary)
+  curriculum/     static, typed content + registry (hiragana, katakana, vocabulary,
+                  kanji, grammar, conversations)
   database/       Dexie schema + versioned migrations, repositories, backup validation
   services/       pure engines (srs, quizEngine, progression) and app services
                   (learning, practice, backup, speech, audio, game transactions)
   game/           achievements, missions, rewards ledger, streaks, shop, companions, map
-  features/       pages: dashboard, learning, hiragana chart, quizzes, writing,
-                  progress, adventure, collection, settings
+  features/       pages: dashboard, learning, grammar, reading, flashcards, daily,
+                  exercises, pets, chart, quizzes, writing, progress, adventure,
+                  collection, settings
   components/     shared UI (layout, companion art, celebrations, charts, dialogs)
   hooks/          live IndexedDB queries (dexie-react-hooks), speech, async actions
   stores/         Zustand store for transient UI state only (toasts, celebrations)
@@ -121,20 +126,13 @@ Key decisions:
 - **Curriculum is code.** Lessons and items are typed TypeScript modules found through a registry. A new module (for example katakana) is a new folder registered in `curriculum/registry.ts`, with the same lesson, quiz and SRS engines.
 - **Transactions everywhere progress changes.** Finishing a quiz saves the attempt, lesson progress, SRS state, rewards, missions, achievements and the activity log in one Dexie transaction (`runGameTransaction`). A failure rolls everything back.
 - **Idempotent rewards.** Every grant has a stable key in the `rewardLedger` table (for example `lesson:h1-k`), so a reward can only be granted once.
-- **Schema migrations.** `database/migrations.ts` holds every schema version with its upgrade function. Version 2 added the activity log and backfilled it from quiz history.
+- **Schema migrations.** `database/migrations.ts` holds every schema version with its upgrade function. Version 2 added the activity log and backfilled it from quiz history; version 3 added skill progress (grammar, conversations), the review log and daily sessions, and backfilled new settings, keeping all existing progress.
 - **Engines are pure functions** (`srs.ts`, `quizEngine.ts`, `progression.ts`, `levels.ts`, `evaluateWriting.ts`), unit-tested without a browser.
 
 ## Tests
 
-- `npm test`: 60 unit and component tests. They cover curriculum integrity (romanisation, examples only using taught characters, stroke data), SRS scheduling, quiz generation (no ambiguous answers such as じ/ぢ), writing evaluation, and the database. The database tests include migration, rollback on failure, idempotent rewards, the 80% rule, streaks, the shop, and backup import/export/reset. Component tests cover the quiz runner.
-- `npm run test:e2e`: 10 browser tests against the production build:
-  - completing a lesson and persistence across reloads;
-  - locked lessons;
-  - backup export → reset → import;
-  - rejection of invalid backups;
-  - offline reload;
-  - canvas drawing;
-  - the phone layout.
+- `npm test`: 160 unit and component tests. They cover curriculum integrity (romanisation, examples only using taught characters, stroke data, kanji readings and stroke counts, furigana alignment in every sentence), grammar and conversation exercise data, SRS scheduling and grading, quiz and flashcard generation, stages, daily planning, pets, and the database (migrations v1→v3 keep progress, rollback on failure, idempotent rewards, flashcard/exercise/daily persistence, backup import/export/reset).
+- `npm run test:e2e`: 12 browser tests against the production build: lesson flow and persistence, locked lessons, the new pages, answering a conversation, backup export/reset/import, invalid backups, offline reload, canvas drawing and the phone layout.
 
 ## Credits
 

@@ -127,8 +127,8 @@ function Feedback({ correct, children }: { correct: boolean; children: React.Rea
   return (
     <motion.div className={`feedback ${correct ? 'ok' : 'bad'}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} role="status">
       <div className="feedback-text">
-        <strong>
-          <Icon name={correct ? 'check' : 'x'} size={16} /> {correct ? 'Correct!' : 'Not quite.'}
+        <strong className="ex-feedback-title">
+          <Icon name={correct ? 'check' : 'x'} size={18} /> {correct ? 'Correct!' : 'Not quite.'}
         </strong>
         {children}
       </div>

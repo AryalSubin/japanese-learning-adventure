@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { ACCESSORIES, COLLECTIBLES, DECORATIONS, ENVIRONMENTS, OUTFITS, RARITY_ORDER } from '../../game/shop/catalog';
-import { COMPANIONS, getCompanion } from '../../game/companions/definitions';
+import { COMPANIONS, friendshipProgress, getCompanion } from '../../game/companions/definitions';
 import { ACHIEVEMENTS } from '../../game/achievements/definitions';
 import { emblemFor } from '../../game/shop/itemIcons';
 import {
@@ -21,13 +21,14 @@ import { CompanionScene } from '../../components/companion/CompanionScene';
 import { CompanionAvatar } from '../../components/companion/CompanionAvatar';
 import { DecorationArt, EnvironmentBackdrop } from '../../components/companion/SceneArt';
 import { Dialog } from '../../components/shared/Dialog';
-import { Coins, Loading, PageHeader, RarityLabel } from '../../components/shared/Bits';
+import { Icon } from '../../components/shared/Icon';
+import { Coins, Loading, PageHeader, ProgressBar, RarityLabel } from '../../components/shared/Bits';
 import type { CatalogItem } from '../../types/game';
 import './collection.css';
 
 type Tab = 'companions' | 'wardrobe' | 'garden' | 'cards' | 'shop';
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'companions', label: 'Companions' },
+  { id: 'companions', label: 'Pets' },
   { id: 'wardrobe', label: 'Wardrobe' },
   { id: 'garden', label: 'Garden' },
   { id: 'cards', label: 'Cards' },
@@ -88,8 +89,8 @@ export default function CollectionPage() {
 
   return (
     <div className="page">
-      <PageHeader title="Collection" ja="たからもの">
-        Everything here is cosmetic: it never changes how lessons work. Every item has a fixed price or a clear way to earn it, with no random draws.
+      <PageHeader title="Pets & items" ja="なかま">
+        Pets keep you company and grow friendlier as you study together. Everything here is cosmetic: it never changes how lessons work, and every item has a fixed price or a clear way to earn it, with no random draws.
       </PageHeader>
 
       <div className="collection-top">
@@ -128,7 +129,12 @@ export default function CollectionPage() {
                   item={def}
                   owned={Boolean(rec)}
                   art={<CompanionAvatar companionId={def.id} size={96} still mood={rec ? 'idle' : 'sleepy'} />}
-                  subtitle={def.species}
+                  subtitle={`${def.species} · ${def.personalityNote}`}
+                  extra={
+                    rec ? (
+                      <FriendshipMeter affection={rec.affection} />
+                    ) : null
+                  }
                   action={
                     rec ? (
                       isActive ? (
@@ -370,6 +376,7 @@ function ItemTile({
   art,
   action,
   subtitle,
+  extra,
   showHow = true,
 }: {
   item: CatalogItem;
@@ -377,6 +384,7 @@ function ItemTile({
   art: ReactNode;
   action: ReactNode;
   subtitle?: string;
+  extra?: ReactNode;
   showHow?: boolean;
 }) {
   return (
@@ -389,6 +397,7 @@ function ItemTile({
         </div>
         {subtitle && <span className="small text-soft">{subtitle}</span>}
         <span className="small text-soft">{item.description}</span>
+        {extra}
         {!owned && showHow && <span className="small item-how">{howToGet(item)}</span>}
       </div>
       <div className="item-action">{action}</div>
@@ -418,5 +427,18 @@ function CompanionNameEditor({ companionId, nickname, onSave }: { companionId: s
       </div>
       <span className="field-hint">Leave empty to use “{def?.name}”.</span>
     </form>
+  );
+}
+
+function FriendshipMeter({ affection }: { affection: number }) {
+  const f = friendshipProgress(affection);
+  return (
+    <span className="stack" style={{ gap: 2 }}>
+      <span className="small" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+        <Icon name="heart" size={14} /> {f.title}
+        {f.next !== null ? ` · ${f.current}/${f.next}` : ''}
+      </span>
+      {f.next !== null && <ProgressBar value={f.current} max={f.next} label="Friendship" />}
+    </span>
   );
 }
