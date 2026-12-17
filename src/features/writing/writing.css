@@ -157,3 +157,26 @@
     max-height: 180px;
   }
 }
+
+/* Step-by-step stroke player */
+.stroke-player {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+}
+.stroke-svg {
+  max-width: 100%;
+  height: auto;
+  background: var(--paper);
+  border-radius: var(--r-card);
+}
+.stroke-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.stroke-count {
+  margin: 0;
+}

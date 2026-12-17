@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { getKanaByChar } from '../../curriculum/registry';
-import type { KanaItem } from '../../types/curriculum';
+import { getKanaByChar, getKanjiByChar } from '../../curriculum/registry';
+import type { KanaItem, KanjiItem } from '../../types/curriculum';
 import type { WritingEvaluation, WritingMode } from '../../types/writing';
 import { getStrokeTemplates, WRITABLE_CHARACTERS } from './recognition/templates';
 import { evaluateWriting } from './recognition/evaluateWriting';
@@ -17,23 +17,29 @@ import { Icon } from '../../components/shared/Icon';
 import { PageHeader, SpeakButton } from '../../components/shared/Bits';
 import './writing.css';
 
-const GROUPS: { label: string; test: (k: KanaItem) => boolean }[] = [
-  { label: 'Basic', test: (k) => k.group === 'basic' },
-  { label: 'Voiced (が, ぱ)', test: (k) => k.group === 'dakuten' || k.group === 'handakuten' },
+type Writable = KanaItem | KanjiItem;
+const isKana = (k: Writable): k is KanaItem => k.kind === 'kana';
+const GROUPS: { label: string; test: (k: Writable) => boolean }[] = [
+  { label: 'Hiragana', test: (k) => isKana(k) && k.moduleId === 'hiragana' && k.group === 'basic' },
+  { label: 'が ぱ', test: (k) => isKana(k) && k.moduleId === 'hiragana' && (k.group === 'dakuten' || k.group === 'handakuten') },
+  { label: 'Katakana', test: (k) => isKana(k) && k.moduleId === 'katakana' && k.group === 'basic' },
+  { label: 'ガ パ', test: (k) => isKana(k) && k.moduleId === 'katakana' && (k.group === 'dakuten' || k.group === 'handakuten') },
+  { label: 'Kanji', test: (k) => k.kind === 'kanji' },
 ];
+const writable = (ch: string): Writable | undefined => getKanaByChar(ch) ?? getKanjiByChar(ch);
 
 export default function WritingPage() {
   const { character } = useParams();
   const navigate = useNavigate();
   const current = character && WRITABLE_CHARACTERS.includes(character) ? character : 'あ';
-  const item = getKanaByChar(current);
+  const item = writable(current);
   const progress = useCharacterProgressMap();
   const [mode, setMode] = useState<WritingMode>('trace');
   const [group, setGroup] = useState(() => Math.max(0, GROUPS.findIndex((g) => item && g.test(item))));
 
   const choices = useMemo(
     () =>
-      WRITABLE_CHARACTERS.map((ch) => getKanaByChar(ch)).filter((k): k is KanaItem => Boolean(k) && GROUPS[group]!.test(k!)),
+      WRITABLE_CHARACTERS.map((ch) => writable(ch)).filter((k): k is Writable => Boolean(k) && GROUPS[group]!.test(k!)),
     [group],
   );
 
@@ -80,7 +86,7 @@ export default function WritingPage() {
   );
 }
 
-function WritingPad({ item, mode, setMode }: { item: KanaItem; mode: WritingMode; setMode: (m: WritingMode) => void }) {
+function WritingPad({ item, mode, setMode }: { item: Writable; mode: WritingMode; setMode: (m: WritingMode) => void }) {
   const templates = getStrokeTemplates(item.kana)!;
   const [evaluation, setEvaluation] = useState<WritingEvaluation | null>(null);
   const [peek, setPeek] = useState(false);
@@ -114,7 +120,7 @@ function WritingPad({ item, mode, setMode }: { item: KanaItem; mode: WritingMode
           </span>
           <div className="stack" style={{ gap: 0 }}>
             <strong className="romaji" style={{ fontSize: 'var(--step-2)' }}>
-              {item.romaji}
+              {item.kind === 'kanji' ? item.meaning : item.romaji}
             </strong>
             <span className="small text-soft">
               {templates.length} stroke{templates.length === 1 ? '' : 's'}

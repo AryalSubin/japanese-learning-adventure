@@ -1,0 +1,89 @@
+/* Japanese text: furigana, word spacing, romaji and translation lines. */
+.jp {
+  font-family: var(--font-kana);
+  line-height: 2.1;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.jp ruby {
+  ruby-position: over;
+}
+.jp rt {
+  font-family: var(--font-ui);
+  font-size: 0.5em;
+  line-height: 1;
+  color: var(--text-soft);
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+.jp-token {
+  display: inline;
+}
+.jp-spaced .jp-token + .jp-token:not(.jp-punct) {
+  margin-inline-start: 0.28em;
+}
+.jp-spaced .jp-deco + .jp-deco {
+  margin-inline-start: 0.28em;
+}
+.jp-tap {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0 0.08em;
+  border-radius: 6px;
+  cursor: pointer;
+  border-bottom: 2px dotted var(--line-strong);
+  line-height: inherit;
+}
+.jp-tap:hover {
+  background: var(--kin-soft);
+}
+.jp-tap:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.jp-sentence {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.jp-sentence.jp-sm .jp { font-size: var(--step-0); }
+.jp-sentence.jp-md .jp { font-size: var(--step-1); }
+.jp-sentence.jp-lg .jp { font-size: var(--step-3); line-height: 1.9; }
+.jp-romaji {
+  font-size: var(--step--1);
+  color: var(--text-soft);
+}
+.jp-en {
+  font-size: var(--step--1);
+  color: var(--text-soft);
+  font-style: italic;
+}
+.jp-reveal-row {
+  display: flex;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+
+/* Highlights for mistakes and blanks (always paired with an icon or text, never colour alone). */
+.jp-mark-wrong {
+  text-decoration: underline wavy var(--wrong);
+  text-underline-offset: 0.3em;
+  background: var(--wrong-soft);
+  border-radius: 4px;
+}
+.jp-mark-right {
+  text-decoration: underline var(--correct) 2px;
+  text-underline-offset: 0.3em;
+  background: var(--correct-soft);
+  border-radius: 4px;
+}
+.jp-blank {
+  display: inline-block;
+  min-width: 2.4em;
+  border-bottom: 2px solid var(--sumi);
+  text-align: center;
+  margin-inline: 0.2em;
+}

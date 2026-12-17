@@ -16,6 +16,9 @@ export function MatchPairs({ items, onDone }: { items: readonly LearningItem[]; 
   const [wrong, setWrong] = useState<string | null>(null);
   const speak = useSpeak();
   const allDone = matched.size === items.length;
+  // Kanji match to their meaning; kana and words to their reading.
+  const answerOf = (item: LearningItem) => (item.kind === 'kanji' ? item.meaning.split(';')[0]! : item.romaji);
+  const kanjiMode = items.some((i) => i.kind === 'kanji');
 
   const pickRomaji = (id: string) => {
     if (!selected || matched.has(id)) return;
@@ -35,7 +38,7 @@ export function MatchPairs({ items, onDone }: { items: readonly LearningItem[]; 
   return (
     <section className="match card" aria-labelledby="match-h">
       <h2 id="match-h">Match the pairs</h2>
-      <p className="text-soft">Tap a character, then the romaji that goes with it.</p>
+      <p className="text-soft">Tap a character, then the {kanjiMode ? 'meaning' : 'romaji'} that goes with it.</p>
       <div className="match-grid">
         <div className="match-col" role="group" aria-label="Characters">
           {left.map((item) => (
@@ -55,16 +58,16 @@ export function MatchPairs({ items, onDone }: { items: readonly LearningItem[]; 
             </button>
           ))}
         </div>
-        <div className="match-col" role="group" aria-label="Romaji">
+        <div className="match-col" role="group" aria-label={kanjiMode ? 'Meanings' : 'Romaji'}>
           {right.map((item) => (
             <button
               key={item.id}
               type="button"
-              className={`match-tile romaji ${matched.has(item.id) ? 'is-matched' : ''} ${wrong === item.id ? 'is-wrong' : ''}`}
+              className={`match-tile ${kanjiMode ? '' : 'romaji'} ${matched.has(item.id) ? 'is-matched' : ''} ${wrong === item.id ? 'is-wrong' : ''}`}
               disabled={matched.has(item.id) || !selected}
               onClick={() => pickRomaji(item.id)}
             >
-              {item.romaji}
+              {answerOf(item)}
             </button>
           ))}
         </div>

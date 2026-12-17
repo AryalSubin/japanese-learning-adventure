@@ -2,18 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Link, useNavigate, useParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { getChapter, getLesson, getModuleForLesson, lessonItems, newlyReadableWords } from '../../curriculum/registry';
-import type { KanaItem, Lesson, WordItem } from '../../types/curriculum';
+import type { KanaItem, KanjiItem, Lesson, WordItem } from '../../types/curriculum';
 import type { QuizResult } from '../../types/quiz';
 import type { RewardSummary } from '../../types/game';
 import { markItemIntroduced, recordStudyTime, startLesson, submitQuiz, PASS_THRESHOLD } from '../../services/learningService';
 import { prepareLessonQuiz, type PreparedQuiz } from '../../services/practiceService';
-import { recommendedLesson } from '../../services/progression';
+import { recommendedLessonIn } from '../../services/progression';
 import { useCompletedLessons } from '../../hooks/useLiveData';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { useUiStore } from '../../stores/uiStore';
 import { QuizRunner } from '../quizzes/QuizRunner';
 import { QuizResults } from '../quizzes/QuizResults';
-import { KanaCard, ReadWordsCard, RuleCard, WordCard, WordListCard } from './TeachCards';
+import { KanaCard, KanjiCard, ReadWordsCard, RuleCard, WordCard, WordListCard } from './TeachCards';
 import { MatchPairs } from './MatchPairs';
 import { Icon } from '../../components/shared/Icon';
 import { Loading, ProgressBar } from '../../components/shared/Bits';
@@ -42,6 +42,11 @@ function buildSteps(lesson: Lesson): Step[] {
     const readable = newlyReadableWords(lesson);
     if (readable.length > 0) cards.push({ key: 'read-words', itemIds: [], render: () => <ReadWordsCard words={readable} /> });
     return cards;
+  }
+  if (lesson.type === 'kanji') {
+    return items
+      .filter((i): i is KanjiItem => i.kind === 'kanji')
+      .map((k) => ({ key: k.id, itemIds: [k.id], render: () => <KanjiCard item={k} /> }));
   }
   const words = items.filter((i): i is WordItem => i.kind === 'word');
   if (lesson.type === 'rule') {
@@ -159,10 +164,10 @@ export default function LessonPage() {
     }
   };
   const afterTeaching = () => {
-    if (lesson.type === 'kana' && items.length >= 3) setStage('match');
+    if ((lesson.type === 'kana' || lesson.type === 'kanji') && items.length >= 3) setStage('match');
     else void beginQuiz.run();
   };
-  const next = recommendedLesson(completed);
+  const next = recommendedLessonIn(lesson.moduleId, completed);
   const nextAfterThis = next && next.id !== lesson.id ? next : undefined;
 
   return (
@@ -199,7 +204,7 @@ export default function LessonPage() {
           </p>
           <h1>{lesson.title}</h1>
           <p className="text-soft">{lesson.intro ?? lesson.summary}</p>
-          {lesson.type === 'kana' || lesson.type === 'review' ? (
+          {lesson.type === 'kana' || lesson.type === 'review' || lesson.type === 'kanji' ? (
             <div className="overview-kana" aria-label="Characters in this lesson">
               {items.slice(0, 24).map((i) => (
                 <span key={i.id} className="kana" lang="ja">
@@ -212,8 +217,18 @@ export default function LessonPage() {
             <p className="small text-soft">{items.length} words and phrases</p>
           )}
           <ul className="overview-steps small text-soft">
-            {steps.length > 0 && <li>Learn {lesson.type === 'kana' ? 'each character: sound, memory hook and strokes' : 'the rules and words'}</li>}
+            {steps.length > 0 && (
+              <li>
+                Learn{' '}
+                {lesson.type === 'kana'
+                  ? 'each character: sound, memory hook and strokes'
+                  : lesson.type === 'kanji'
+                    ? 'each kanji: meaning, readings, parts, stroke order and real words'
+                    : 'the rules and words'}
+              </li>
+            )}
             {lesson.type === 'kana' && items.length >= 3 && <li>Match characters to their sounds</li>}
+            {lesson.type === 'kanji' && <li>Match each kanji to its meaning</li>}
             <li>Finish with a short quiz. Score {Math.round(threshold * 100)}% to pass</li>
           </ul>
           <div className="row">
@@ -247,7 +262,7 @@ export default function LessonPage() {
               </button>
             ) : (
               <button type="button" className="btn btn-primary" onClick={afterTeaching} disabled={beginQuiz.pending}>
-                {lesson.type === 'kana' && items.length >= 3 ? 'Practise matching' : 'Start the quiz'} <Icon name="arrowRight" size={18} />
+                {(lesson.type === 'kana' || lesson.type === 'kanji') && items.length >= 3 ? 'Practise matching' : 'Start the quiz'} <Icon name="arrowRight" size={18} />
               </button>
             )}
           </div>
