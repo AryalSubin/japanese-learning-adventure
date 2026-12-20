@@ -80,7 +80,8 @@
   font-weight: 400;
   min-height: 96px;
 }
-.choice:hover:not(:disabled) {
+.choice:hover:not(:disabled),
+.choice:focus-visible:not(:disabled) {
   border-color: var(--sumi);
   transform: translateY(-2px);
 }
@@ -216,7 +217,8 @@
     transform var(--dur-fast),
     box-shadow var(--dur-fast);
 }
-.mode-card:hover {
+.mode-card:hover,
+.mode-card:focus-visible {
   transform: translateY(-2px);
   box-shadow: var(--shadow-1);
 }

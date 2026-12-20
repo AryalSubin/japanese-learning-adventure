@@ -52,6 +52,7 @@ export function CompanionAvatar({ companionId, outfitId, accessoryId, mood = 'id
       <g transform={`translate(${a.head.x} ${a.head.y}) scale(${a.head.s}) translate(-100 -62)`}>
         <HeadAccessory id={accessoryId} />
       </g>
+      {!still && <MoodEffects mood={mood} eyes={a.eyes} />}
     </motion.svg>
   );
 }
@@ -159,6 +160,57 @@ function HeadAccessory({ id }: { id: string | undefined }) {
           <path d="M-22 -6 -16 -30 -4 -14h8l12-16 6 24c0 18-10 28-22 28s-22-10-22-28z" fill="#fffcf5" stroke="#2a2622" strokeWidth="2.5" />
           <path d="M-14 0l8 3M14 0l-8 3" stroke="#c3352b" strokeWidth="3" strokeLinecap="round" />
           <circle cx="0" cy="14" r="3" fill="#2a2622" />
+        </g>
+      );
+    default:
+      return null;
+  }
+}
+
+/** What a feeling looks like around the pet: tears, laughter, a jolt of surprise, hearts. */
+function MoodEffects({ mood, eyes }: { mood: CompanionMood; eyes: { lx: number; rx: number; y: number } }) {
+  switch (mood) {
+    case 'cry':
+      return (
+        <g className="mood-fx mood-tears" fill="#7fb3e6" stroke="#2f4a6d" strokeWidth="1.2">
+          {[eyes.lx - 6, eyes.rx + 6].map((x, i) =>
+            [0, 1].map((k) => (
+              <path key={`${i}-${k}`} d={`M${x} ${eyes.y + 6}q-5 8 0 12q5 -4 0 -12z`} style={{ animationDelay: `${k * 0.45 + i * 0.2}s` }} />
+            )),
+          )}
+        </g>
+      );
+    case 'laugh':
+      return (
+        <g className="mood-fx mood-laugh" stroke="#2a2622" strokeWidth="3" strokeLinecap="round" fill="none">
+          <path d="M28 52l-12-6M24 68l-14 0M30 84l-12 6" />
+          <path d="M172 52l12-6M176 68l14 0M170 84l12 6" />
+        </g>
+      );
+    case 'surprised':
+      return (
+        <g className="mood-fx mood-surprise" fill="#c3352b">
+          <rect x="168" y="14" width="9" height="28" rx="4" />
+          <circle cx="172.5" cy="52" r="5" />
+        </g>
+      );
+    case 'love':
+      return (
+        <g className="mood-fx mood-hearts" fill="#e2556a">
+          {[
+            [40, 40, 0],
+            [160, 30, 0.35],
+            [150, 70, 0.7],
+          ].map(([x, y, d], i) => (
+            <path key={i} d={`M${x} ${y! + 8}c-12 -7 -8 -16 0 -9c8 -7 12 2 0 9z`} style={{ animationDelay: `${d}s` }} />
+          ))}
+        </g>
+      );
+    case 'sleepy':
+      return (
+        <g className="mood-fx mood-zzz" fill="#2f4a6d" fontFamily="var(--font-ui)" fontWeight="700">
+          <text x="150" y="40" fontSize="20">z</text>
+          <text x="164" y="24" fontSize="14" style={{ animationDelay: '0.6s' }}>z</text>
         </g>
       );
     default:

@@ -35,8 +35,23 @@ export interface Settings {
   petEnabled: boolean;
   petInExercises: boolean;
   petCompact: boolean;
+  /** The small pet that follows the learner on every screen. */
+  petBuddy: boolean;
+  /** The pet tells jokes now and then. */
+  petJokes: boolean;
   /** Daily session length in minutes (10–20). */
   dailyMinutes: number;
+  /** The first-visit welcome guide has been shown (or skipped). */
+  onboardingDone: boolean;
+  /** Show every section from the start instead of unlocking them with lessons. */
+  showAllFeatures: boolean;
+  /**
+   * Features whose "new feature" note has been shown, and features the
+   * learner has opened (clears the "New" dot). null until first computed, so
+   * learners updating from an older version are not shown every note at once.
+   */
+  featuresAnnounced: string[] | null;
+  featuresSeen: string[] | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -61,5 +76,11 @@ export const DEFAULT_SETTINGS: Settings = {
   petEnabled: true,
   petInExercises: true,
   petCompact: false,
+  petBuddy: true,
+  petJokes: true,
   dailyMinutes: 15,
+  onboardingDone: false,
+  showAllFeatures: false,
+  featuresAnnounced: null,
+  featuresSeen: null,
 };

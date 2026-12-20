@@ -1,0 +1,102 @@
+.ink-curtain {
+  position: fixed;
+  inset: 0 0 0 var(--rail-width);
+  z-index: 45;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+}
+.focus-mode .ink-curtain {
+  left: 0;
+}
+@media (max-width: 760px) {
+  .ink-curtain {
+    left: 0;
+    bottom: calc(var(--bottomnav-height) + env(safe-area-inset-bottom));
+  }
+}
+.curtain-sheet {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+  /* Parked below the screen by GSAP (yPercent), never by a CSS transform, which
+     GSAP would read as an extra pixel offset and stop the cover a screen short. */
+}
+.curtain-shu {
+  background: var(--shu);
+}
+.curtain-sumi {
+  background: var(--sumi);
+}
+/* The liquid edge: an ellipse riding the sheet's leading edge, scaled only. */
+.curtain-edge {
+  position: absolute;
+  left: -25%;
+  width: 150%;
+  height: 34vh;
+  top: -17vh;
+  border-radius: 50%;
+  background: inherit;
+  will-change: transform;
+  transform: scaleY(0);
+}
+.curtain-sheet.is-draining .curtain-edge {
+  top: auto;
+  bottom: -17vh;
+}
+.curtain-label {
+  will-change: transform;
+}
+.curtain-label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s-3);
+  color: var(--paper);
+}
+.curtain-ja {
+  display: flex;
+  gap: 0.04em;
+  font-family: var(--font-kana);
+  font-size: clamp(3.5rem, 11vw, 8.5rem);
+  line-height: 1;
+  overflow: hidden;
+  padding: 0.1em 0.05em;
+}
+.curtain-ja span {
+  display: inline-block;
+}
+.curtain-ja span:nth-child(odd) {
+  color: #fff4ea;
+}
+.curtain-en {
+  font-size: var(--step--1);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.28em;
+  color: color-mix(in oklab, var(--paper) 70%, var(--shu));
+}
+
+/* Container transform: the tapped card grows to fill the screen. */
+.morph-sheet {
+  position: fixed;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+  will-change: left, top, width, height, opacity;
+  transform-origin: 50% 40%;
+}
+.morph-ghost {
+  position: absolute !important;
+  inset: 0 auto auto 0;
+  margin: 0 !important;
+  transform-origin: 0 0;
+}
+
+/* A page arriving under the ink keeps its own CSS animations paused until the ink drains off it. */
+.page-held,
+.page-held * {
+  animation-play-state: paused !important;
+}

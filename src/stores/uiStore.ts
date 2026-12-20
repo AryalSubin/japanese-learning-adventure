@@ -7,7 +7,7 @@ import { hasRewards } from '../game/rewards/rewardService';
  * learning and game data live in IndexedDB and are read with live queries.
  */
 
-export type CompanionMood = 'idle' | 'happy' | 'cheer' | 'thinking' | 'sad' | 'sleepy';
+export type CompanionMood = 'idle' | 'happy' | 'cheer' | 'thinking' | 'sad' | 'sleepy' | 'laugh' | 'cry' | 'surprised' | 'love';
 
 export interface Toast {
   id: number;
@@ -24,6 +24,9 @@ interface UiState {
   companionLine: PetLine | null;
   /** Hides navigation during lessons and quizzes to reduce distraction. */
   focusMode: boolean;
+  /** How many exercise pet corners are on screen (the follower pet steps aside for them). */
+  petCorners: number;
+  setPetCorner: (delta: 1 | -1) => void;
 
   celebrate: (summary: RewardSummary) => void;
   dismissCelebration: () => void;
@@ -42,6 +45,8 @@ export const useUiStore = create<UiState>((set, get) => ({
   companionMood: 'idle',
   companionLine: null,
   focusMode: false,
+  petCorners: 0,
+  setPetCorner: (delta) => set({ petCorners: Math.max(0, get().petCorners + delta) }),
 
   celebrate: (summary) => {
     if (!hasRewards(summary)) return;

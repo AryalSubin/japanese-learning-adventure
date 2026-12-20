@@ -61,7 +61,8 @@
     transform var(--dur-fast),
     box-shadow var(--dur-fast);
 }
-a.lesson-row:hover {
+a.lesson-row:hover,
+a.lesson-row:focus-visible {
   transform: translateX(3px);
   box-shadow: var(--shadow-1);
 }

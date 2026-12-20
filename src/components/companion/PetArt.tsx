@@ -42,6 +42,34 @@ interface ArtProps {
 
 /** Eyes shared by most pets: round with a highlight; arcs when happy; lines when sleepy. */
 function Eyes({ lx, rx, y, r = 7, mood, lidded = false, color = INK }: { lx: number; rx: number; y: number; r?: number; mood: CompanionMood; lidded?: boolean; color?: string }) {
+  if (mood === 'laugh') {
+    // Squeezed shut with laughter: > <
+    return (
+      <g fill="none" stroke={color} strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d={`M${lx - r} ${y - r * 0.8}l${r * 1.6} ${r * 0.8}l${-r * 1.6} ${r * 0.8}`} />
+        <path d={`M${rx + r} ${y - r * 0.8}l${-r * 1.6} ${r * 0.8}l${r * 1.6} ${r * 0.8}`} />
+      </g>
+    );
+  }
+  if (mood === 'cry') {
+    // Screwed-up, downturned eyes.
+    const d = (x: number) => `M${x - r} ${y + 2}q${r} -${r * 1.2} ${r * 2} 0`;
+    return (
+      <g fill="none" stroke={color} strokeWidth="3.6" strokeLinecap="round">
+        <path d={d(lx)} transform={`rotate(-12 ${lx} ${y})`} />
+        <path d={d(rx)} transform={`rotate(12 ${rx} ${y})`} />
+      </g>
+    );
+  }
+  if (mood === 'love') {
+    const heart = (x: number) => `M${x} ${y + r}c-${r * 2} -${r * 1.2} -${r * 1.4} -${r * 2.6} 0 -${r * 1.4}c${r * 1.4} -${r * 1.2} ${r * 2} ${r * 0.2} 0 ${r * 1.4}z`;
+    return (
+      <g fill="#e2556a" stroke={INK} strokeWidth="1.6">
+        <path d={heart(lx)} />
+        <path d={heart(rx)} />
+      </g>
+    );
+  }
   if (mood === 'cheer' || mood === 'sleepy') {
     const d = mood === 'cheer' ? (x: number) => `M${x - r} ${y + 1}q${r} -${r * 1.4} ${r * 2} 0` : (x: number) => `M${x - r} ${y}q${r} ${r * 0.8} ${r * 2} 0`;
     return (
@@ -51,7 +79,7 @@ function Eyes({ lx, rx, y, r = 7, mood, lidded = false, color = INK }: { lx: num
       </g>
     );
   }
-  const ry = mood === 'happy' ? r * 0.8 : r * 1.2;
+  const ry = mood === 'happy' ? r * 0.8 : mood === 'surprised' ? r * 1.55 : r * 1.2;
   return (
     <g className="pet-eyes">
       <ellipse cx={lx} cy={y} rx={r} ry={ry} fill={color} />
@@ -73,6 +101,15 @@ function Mouth({ x, y, mood, w = 8, cat = false }: { x: number; y: number; mood:
     case 'happy':
     case 'cheer':
       return <path d={`M${x - w} ${y}q${w} ${w * 1.6} ${w * 2} 0z`} fill="#c3352b" stroke={INK} strokeWidth="2.6" strokeLinejoin="round" />;
+    case 'laugh':
+      // Wide open "D" laugh.
+      return <path d={`M${x - w * 1.3} ${y - 1}h${w * 2.6}q0 ${w * 2.2} -${w * 1.3} ${w * 2.2}q-${w * 1.3} 0 -${w * 1.3} -${w * 2.2}z`} fill="#c3352b" stroke={INK} strokeWidth="2.6" strokeLinejoin="round" />;
+    case 'surprised':
+      return <ellipse cx={x} cy={y + 4} rx={w * 0.6} ry={w * 0.85} fill={INK} />;
+    case 'love':
+      return <path d={`M${x - w} ${y}q${w} ${w * 1.4} ${w * 2} 0`} fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />;
+    case 'cry':
+      return <path d={`M${x - w} ${y + 6}q${w * 0.5} -${w * 1.1} ${w} -${w * 0.3}q${w * 0.5} -${w * 0.8} ${w} ${w * 0.3}`} fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />;
     case 'sad':
       return <path d={`M${x - w * 0.8} ${y + 5}q${w * 0.8} -${w * 0.9} ${w * 1.6} 0`} fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />;
     case 'thinking':
@@ -89,7 +126,7 @@ function Mouth({ x, y, mood, w = 8, cat = false }: { x: number; y: number; mood:
 }
 
 function Cheeks({ lx, rx, y, mood }: { lx: number; rx: number; y: number; mood: CompanionMood }) {
-  const o = mood === 'happy' || mood === 'cheer' ? 0.8 : 0.45;
+  const o = mood === 'happy' || mood === 'cheer' || mood === 'laugh' || mood === 'love' ? 0.85 : 0.45;
   return (
     <g fill="#f2a3b5" opacity={o}>
       <ellipse cx={lx} cy={y} rx="8" ry="5" />

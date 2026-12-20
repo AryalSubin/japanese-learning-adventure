@@ -185,7 +185,8 @@
   text-decoration: none;
   border: 1px solid transparent;
 }
-.dash-track:hover {
+.dash-track:hover,
+.dash-track:focus-visible {
   border-color: var(--line-strong);
 }
 .dash-track.is-idle {
@@ -231,4 +232,62 @@
   padding: var(--s-2) var(--s-3);
   border-radius: var(--r-control);
   background: var(--washi);
+}
+
+/* ── Coming up ────────────────────────────────────────────────────────── */
+.dash-coming-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-3);
+}
+.dash-coming-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.dash-coming-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: 1.5px dashed var(--line-strong);
+  color: var(--text-faint);
+}
+.dash-coming-lock {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--sumi);
+  color: var(--paper);
+}
+.dash-hero {
+  position: relative;
+  isolation: isolate;
+}
+.dash-coming-list li:hover .dash-coming-lock {
+  animation: lock-rattle 0.5s ease;
+}
+.dash-preview-kana {
+  transition: border-color 0.25s ease, box-shadow 0.35s var(--ease-out);
+}
+.dash-preview-kana:hover {
+  border-color: var(--shu);
+  box-shadow: 0 8px 16px -10px rgb(42 38 34 / 0.5);
+}
+
+/* Masonry: cards keep their own height and pack without holes (useMasonry sets the spans). */
+.dash-grid.masonry {
+  grid-auto-rows: 4px;
+  row-gap: 0;
+  column-gap: var(--s-4);
+  align-items: start;
 }

@@ -180,6 +180,7 @@ export default function LessonPage() {
             type="button"
             className="icon-btn"
             aria-label="Leave lesson"
+            data-hotkey="Escape"
             onClick={() => (stage === 'overview' ? navigate('/learn') : setStage('overview'))}
           >
             <Icon name={stage === 'overview' ? 'arrowLeft' : 'close'} />
@@ -234,7 +235,7 @@ export default function LessonPage() {
             <li>Finish with a short quiz. Score {Math.round(threshold * 100)}% to pass</li>
           </ul>
           <div className="row">
-            <button type="button" className="btn btn-primary btn-lg" onClick={startTeaching} disabled={beginQuiz.pending}>
+            <button type="button" className="btn btn-primary btn-lg" onClick={startTeaching} disabled={beginQuiz.pending} data-hotkey="Enter" data-hint="Enter">
               <Icon name="play" size={18} />
               {lesson.type === 'review' ? 'Start review quiz' : completed.has(lesson.id) ? 'Study again' : 'Begin lesson'}
             </button>
@@ -255,15 +256,15 @@ export default function LessonPage() {
             </motion.div>
           </AnimatePresence>
           <div className="lesson-nav">
-            <button type="button" className="btn btn-ghost" onClick={() => setStepIndex((i) => i - 1)} disabled={stepIndex === 0}>
+            <button type="button" className="btn btn-ghost" onClick={() => setStepIndex((i) => i - 1)} disabled={stepIndex === 0} data-hotkey="ArrowLeft" data-hint="←">
               <Icon name="arrowLeft" size={18} /> Back
             </button>
             {stepIndex < steps.length - 1 ? (
-              <button type="button" className="btn btn-primary" onClick={() => setStepIndex((i) => i + 1)}>
+              <button type="button" className="btn btn-primary" onClick={() => setStepIndex((i) => i + 1)} data-hotkey="ArrowRight Enter" data-hint="→">
                 Next <Icon name="arrowRight" size={18} />
               </button>
             ) : (
-              <button type="button" className="btn btn-primary" onClick={afterTeaching} disabled={beginQuiz.pending}>
+              <button type="button" className="btn btn-primary" onClick={afterTeaching} disabled={beginQuiz.pending} data-hotkey="ArrowRight Enter" data-hint="→">
                 {(lesson.type === 'kana' || lesson.type === 'kanji') && items.length >= 3 ? 'Practise matching' : 'Start the quiz'} <Icon name="arrowRight" size={18} />
               </button>
             )}
@@ -291,7 +292,7 @@ export default function LessonPage() {
           <div className="row">
             {outcome.passed ? (
               nextAfterThis ? (
-                <Link to={`/learn/${nextAfterThis.id}`} className="btn btn-primary btn-lg">
+                <Link to={`/learn/${nextAfterThis.id}`} className="btn btn-primary btn-lg" data-hotkey="Enter" data-hint="Enter">
                   Next: {nextAfterThis.title} <Icon name="arrowRight" size={18} />
                 </Link>
               ) : (
@@ -301,7 +302,7 @@ export default function LessonPage() {
               )
             ) : (
               <>
-                <button type="button" className="btn btn-primary btn-lg" onClick={() => void beginQuiz.run()} disabled={beginQuiz.pending}>
+                <button type="button" className="btn btn-primary btn-lg" onClick={() => void beginQuiz.run()} disabled={beginQuiz.pending} data-hotkey="Enter" data-hint="Enter">
                   <Icon name="replay" size={18} /> Try the quiz again
                 </button>
                 {steps.length > 0 && (

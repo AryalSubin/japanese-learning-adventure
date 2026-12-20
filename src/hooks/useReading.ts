@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { getActiveProfileId } from '../database/init';
 import { db } from '../database/db';
-import { useLearnerStats, useSettings } from './useLiveData';
+import { useCachedLiveQuery, useLearnerStats, useSettings } from './useLiveData';
 import { computeStage, resolveAssistance, type Assistance, type Stage } from '../services/stageService';
 import { getLesson } from '../curriculum/registry';
 import type { ScriptKnowledge } from '../services/quizEngine';
@@ -11,7 +10,7 @@ import type { SkillProgressRecord } from '../types/db';
 const EMPTY: ScriptKnowledge = { chars: new Set(), kanji: new Set() };
 
 export function useSkillProgress(kind?: SkillProgressRecord['kind']): SkillProgressRecord[] | undefined {
-  return useLiveQuery(async () => {
+  return useCachedLiveQuery(`skills:${kind ?? 'all'}`, async () => {
     const all = await db.skillProgress.where('profileId').equals(getActiveProfileId()).toArray();
     return kind ? all.filter((r) => r.kind === kind) : all;
   }, [kind]);

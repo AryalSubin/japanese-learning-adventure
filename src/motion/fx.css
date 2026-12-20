@@ -1,0 +1,110 @@
+/* ── Bubble burst ─────────────────────────────────────────────────────── */
+.fx-burst {
+  position: fixed;
+  z-index: 9998;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.fx-burst span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff8 0 20%, var(--c) 55%);
+}
+.fx-burst span.ring {
+  background: transparent;
+  border: 2px solid var(--c);
+}
+
+/* ── Liquid fill: ink floods each button from where the pointer entered ── */
+.btn {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.btn::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: var(--fx-x, 50%);
+  top: var(--fx-y, 50%);
+  width: var(--fx-d, 300px);
+  height: var(--fx-d, 300px);
+  border-radius: 50%;
+  translate: -50% -50%;
+  scale: 0;
+  background: var(--fx-fill, var(--shu));
+  transition: scale 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+.btn:hover:not(:disabled)::before {
+  scale: 1;
+}
+.btn {
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast),
+    box-shadow var(--dur-fast),
+    border-color var(--dur-fast),
+    color 0.35s ease;
+}
+.btn-primary { --fx-fill: var(--shu); }
+.btn-primary:hover:not(:disabled) { background: var(--sumi); box-shadow: 0 3px 0 var(--shu-deep); }
+.btn-accent { --fx-fill: var(--sumi); }
+.btn-accent:hover:not(:disabled) { background: var(--shu); box-shadow: 0 3px 0 #000; color: var(--paper); }
+.btn-secondary { --fx-fill: var(--sumi); }
+.btn-secondary:hover:not(:disabled) { color: var(--paper); border-color: var(--sumi); }
+.btn-ghost { --fx-fill: var(--washi-deep); }
+.btn-danger { --fx-fill: var(--shu); }
+.btn-danger:hover:not(:disabled) { color: #fff; }
+
+/* ── Card glare ───────────────────────────────────────────────────────── */
+.fx-glare {
+  position: relative;
+  transform-style: preserve-3d;
+}
+.fx-glare::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, 50%), rgb(255 255 255 / 0.35), transparent 55%);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.fx-glare-on::after {
+  opacity: 1;
+}
+
+/* Every state change eases instead of snapping. */
+.toggle-chip,
+.segmented button,
+.chart-script-btn,
+.choice,
+.mode-card,
+.lesson-row,
+.dash-track {
+  transition:
+    background-color 0.35s ease,
+    color 0.35s ease,
+    border-color 0.35s ease,
+    box-shadow 0.35s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-burst {
+    display: none;
+  }
+  .btn::before {
+    transition: none;
+  }
+}
+
+/* ── Section tint: the paper takes on each section's colour, slowly ───────
+   The colours are registered, non-inherited properties that live on one
+   fixed layer only, so animating them repaints that layer and nothing else. */
+/* The section tint now lives in the handmade paper (PaperBackdrop). */

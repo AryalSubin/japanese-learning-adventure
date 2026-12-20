@@ -14,7 +14,7 @@ export const REGION_COLORS: Record<RegionTheme, { ground: string; accent: string
   city: { ground: '#f1e9dd', accent: '#c49a2c', far: '#e4d7c3' },
 };
 
-function SakuraTree({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+export function SakuraTree({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <path d="M0 0 C -2 -30 4 -50 0 -70" stroke="#6b4a3a" strokeWidth="7" fill="none" strokeLinecap="round" />
@@ -29,7 +29,7 @@ function SakuraTree({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   );
 }
 
-function House({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+export function House({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <rect x="-34" y="-36" width="68" height="36" fill="#fffaf0" stroke="#3b312b" strokeWidth="2" />
@@ -40,7 +40,7 @@ function House({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   );
 }
 
-function Pine({ x, y, s = 1, color = '#4f7a3a' }: { x: number; y: number; s?: number; color?: string }) {
+export function Pine({ x, y, s = 1, color = '#4f7a3a' }: { x: number; y: number; s?: number; color?: string }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <rect x="-4" y="-14" width="8" height="14" fill="#6b4a3a" />
@@ -52,7 +52,7 @@ function Pine({ x, y, s = 1, color = '#4f7a3a' }: { x: number; y: number; s?: nu
   );
 }
 
-function Bamboo({ x, y }: { x: number; y: number }) {
+export function Bamboo({ x, y }: { x: number; y: number }) {
   return (
     <g transform={`translate(${x} ${y})`} className="anim-sway" style={{ transformBox: 'fill-box' }}>
       {[0, 14, 26].map((dx, i) => (
@@ -71,7 +71,7 @@ function Firefly({ x, y, d }: { x: number; y: number; d: number }) {
   return <circle cx={x} cy={y} r="3" fill="#f7e27a" className="anim-lantern" style={{ animationDelay: `${d}s` }} />;
 }
 
-function Pagoda({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+export function Pagoda({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   const tiers = [0, 1, 2];
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
@@ -86,7 +86,7 @@ function Pagoda({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   );
 }
 
-function Torii({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
+export function Torii({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       <rect x="-36" y="-70" width="8" height="70" fill="#c3352b" />
@@ -97,7 +97,7 @@ function Torii({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   );
 }
 
-function Lantern({ x, y }: { x: number; y: number }) {
+export function Lantern({ x, y }: { x: number; y: number }) {
   return (
     <g transform={`translate(${x} ${y})`}>
       <rect x="-3" y="-40" width="6" height="40" fill="#8a8178" />
@@ -107,7 +107,7 @@ function Lantern({ x, y }: { x: number; y: number }) {
   );
 }
 
-function Peak({ x, y, w, h, snow = true }: { x: number; y: number; w: number; h: number; snow?: boolean }) {
+export function Peak({ x, y, w, h, snow = true }: { x: number; y: number; w: number; h: number; snow?: boolean }) {
   return (
     <g transform={`translate(${x} ${y})`}>
       <path d={`M${-w / 2} 0 L0 ${-h} L${w / 2} 0 Z`} fill="#9aa8bc" />
@@ -116,7 +116,7 @@ function Peak({ x, y, w, h, snow = true }: { x: number; y: number; w: number; h:
   );
 }
 
-function Rooftops({ x, y }: { x: number; y: number }) {
+export function Rooftops({ x, y }: { x: number; y: number }) {
   return (
     <g transform={`translate(${x} ${y})`}>
       {[0, 70, 140].map((dx, i) => (
@@ -130,7 +130,7 @@ function Rooftops({ x, y }: { x: number; y: number }) {
   );
 }
 
-function Hanging({ x, y }: { x: number; y: number }) {
+export function Hanging({ x, y }: { x: number; y: number }) {
   return (
     <g transform={`translate(${x} ${y})`}>
       <path d="M-60 0 Q0 22 60 0" fill="none" stroke="#3b312b" strokeWidth="1.5" />

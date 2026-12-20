@@ -34,3 +34,16 @@ export async function completeVowelLesson(page: Page) {
   await answerQuizCorrectly(page, VOWELS);
   await expect(page.getByRole('img', { name: 'Lesson passed' })).toBeVisible();
 }
+
+/**
+ * The welcome guide (first visit) and "new feature" notes are modal. Tests
+ * that are not about them dismiss them whenever they appear.
+ */
+export async function dismissGuides(page: Page) {
+  await page.addLocatorHandler(page.locator('.guide-dialog'), async () => {
+    await page.locator('.guide-dialog').getByRole('button', { name: 'Skip' }).click();
+  });
+  await page.addLocatorHandler(page.locator('.unlock-dialog'), async () => {
+    await page.locator('.unlock-dialog').getByRole('button', { name: /^(Got it|Later)$/ }).click();
+  });
+}

@@ -1,0 +1,105 @@
+/* Handmade paper behind everything. See PaperBackdrop.tsx. */
+.paper {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+.paper-fibres {
+  position: absolute;
+  inset: 0;
+  background-size: 420px 420px;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.paper.is-painted .paper-fibres {
+  opacity: 1;
+}
+
+.paper-section {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 1.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.paper-wash {
+  position: absolute;
+  mix-blend-mode: multiply;
+  width: min(78vw, 980px);
+  aspect-ratio: 1;
+  opacity: 0;
+  transition:
+    opacity 1.8s ease,
+    transform 2.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.paper-wash-a {
+  top: max(-34vw, -430px);
+  right: max(-30vw, -380px);
+  transform: rotate(-8deg) scale(0.9);
+}
+.paper-wash-b {
+  width: min(56vw, 700px);
+  bottom: max(-26vw, -320px);
+  left: calc(var(--rail-width, 0px) - min(20vw, 250px));
+  transform: rotate(14deg) scale(0.9);
+}
+.paper-glyph {
+  position: absolute;
+  right: clamp(1rem, 5vw, 5rem);
+  bottom: clamp(-6rem, -8vh, -2rem);
+  width: clamp(16rem, 62vh, 40rem);
+  height: auto;
+  fill: none;
+  stroke: var(--sumi);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.05;
+  transform: translateY(8%) rotate(-4deg) scale(0.96);
+  transition: transform 2.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root:not([data-section]) .paper-section[data-for='home'],
+:root[data-section='home'] .paper-section[data-for='home'],
+:root[data-section='learn'] .paper-section[data-for='learn'],
+:root[data-section='practice'] .paper-section[data-for='practice'],
+:root[data-section='read'] .paper-section[data-for='read'],
+:root[data-section='you'] .paper-section[data-for='you'] {
+  opacity: 1;
+}
+:root:not([data-section]) [data-for='home'] .paper-glyph,
+:root[data-section='home'] [data-for='home'] .paper-glyph,
+:root[data-section='learn'] [data-for='learn'] .paper-glyph,
+:root[data-section='practice'] [data-for='practice'] .paper-glyph,
+:root[data-section='read'] [data-for='read'] .paper-glyph,
+:root[data-section='you'] [data-for='you'] .paper-glyph {
+  transform: none;
+}
+.paper.is-painted .paper-section .paper-wash {
+  opacity: 0.42;
+}
+:root[data-section] .paper-section .paper-wash {
+  transform: rotate(0deg) scale(1);
+}
+
+/* In a lesson the paper stays quiet: no watermark competing with the kana. */
+.app-shell.focus-mode .paper-glyph {
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+@media (max-width: 720px) {
+  .paper-glyph {
+    width: 17rem;
+    bottom: 4rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .paper-section,
+  .paper-wash,
+  .paper-glyph {
+    transition-duration: 0.01s;
+  }
+}

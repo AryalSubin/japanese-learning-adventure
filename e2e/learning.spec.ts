@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { completeVowelLesson } from './helpers';
+import { completeVowelLesson, dismissGuides } from './helpers';
+
+test.beforeEach(({ page }) => dismissGuides(page));
 
 test('dashboard loads with the first lesson ready', async ({ page }) => {
   await page.goto('/');
@@ -21,6 +23,13 @@ test('completing a lesson persists across reloads and unlocks the next', async (
   await page.goto('/');
   await expect(page.getByText('Basic hiragana learned')).toBeVisible();
   await expect(page.locator('.dash-stats .value').first()).toContainText('5');
+  // Progress bars keep their real width after their entrance animation (5 of 46 ≈ 11%).
+  await page.goto('/progress');
+  const bar = page.getByRole('progressbar', { name: 'Basic hiragana learned' }).locator('span').first();
+  await expect.poll(async () => bar.evaluate((el) => el.getBoundingClientRect().width), { timeout: 6000 }).toBeGreaterThan(5);
+  await page.waitForTimeout(2000);
+  expect(await bar.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(5);
+  await page.goto('/');
 
   await page.goto('/learn');
   await expect(page.getByRole('link', { name: /The K row/ })).toBeVisible();

@@ -7,3 +7,4 @@ playwright-report
 scripts/.kanjivg-cache
 *.local
 .DS_Store
+*.tsbuildinfo

@@ -14,6 +14,7 @@ import { usePet } from '../pets/usePet';
 import { PetCorner } from '../pets/PetCorner';
 import '../quizzes/quiz.css';
 import './exercises.css';
+import { usePageRevealed } from '../../motion/InkCurtain';
 
 const SKILL_LABEL: Record<Exercise['skill'], string> = {
   meaning: 'Meaning',
@@ -59,6 +60,8 @@ interface Props {
 
 /** Runs a list of exercises one at a time with immediate, explained feedback. */
 export function ExerciseRunner({ exercises, onFinish, speakerLabel, title }: Props) {
+  // Held until the page is out from under the ink.
+  const revealed = usePageRevealed();
   const [index, setIndex] = useState(0);
   const [results, setResults] = useState<ExerciseResult[]>([]);
   const ex = exercises[index];
@@ -96,8 +99,8 @@ export function ExerciseRunner({ exercises, onFinish, speakerLabel, title }: Pro
           key={ex.id}
           className="ex-card"
           initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
+          animate={revealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
+          exit={{ opacity: 0, y: -14, scale: 0.97, filter: 'blur(4px)', transition: { duration: 0.22, ease: [0.7, 0, 0.84, 0] } }}
           transition={{ duration: 0.2 }}
           aria-labelledby={`${ex.id}-p`}
         >
@@ -111,7 +114,7 @@ export function ExerciseRunner({ exercises, onFinish, speakerLabel, title }: Pro
           {ex.kind === 'match' && <MatchView ex={ex} onResult={submit} />}
           {answered && (
             <div className="row ex-next">
-              <button type="button" className="btn btn-primary" onClick={next} autoFocus>
+              <button type="button" className="btn btn-primary" onClick={next} autoFocus data-hotkey="Enter ArrowRight" data-hint="Enter">
                 {index + 1 >= exercises.length ? 'See results' : 'Next'} <Icon name="arrowRight" size={16} />
               </button>
             </div>
@@ -187,6 +190,7 @@ function ChoiceView({ ex, onResult, speakerLabel }: { ex: ChoiceExercise; onResu
               key={i}
               type="button"
               className={`choice ${status}`}
+              data-hotkey={String(n + 1)}
               onClick={() => choose(i)}
               disabled={!canClick}
               aria-label={`${n + 1}: ${ex.optionsJa ? jpPlain(opt.text) : opt.text}${status === 'correct' ? ' (correct answer)' : status === 'wrong' ? ' (your answer, incorrect)' : ''}`}
@@ -282,7 +286,7 @@ function OrderView({ ex, onResult }: { ex: OrderExercise; onResult: (r: Exercise
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPlaced([])} disabled={placed.length === 0}>
             Clear
           </button>
-          <button type="button" className="btn btn-primary" onClick={check} disabled={placed.length !== ex.tokens.length}>
+          <button type="button" className="btn btn-primary" data-hotkey="Enter" data-hint="Enter" onClick={check} disabled={placed.length !== ex.tokens.length}>
             Check
           </button>
         </div>
@@ -349,7 +353,7 @@ function MistakeView({ ex, onResult }: { ex: MistakeExercise; onResult: (r: Exer
       {tapped !== null && !result && (
         <div className="ex-options is-ja" role="group" aria-label="Corrections">
           {fixOrder.map((i) => (
-            <button key={i} type="button" className={`choice ${fix === i ? 'is-picked' : ''}`} aria-pressed={fix === i} onClick={() => setFix(i)}>
+            <button key={i} type="button" className={`choice ${fix === i ? 'is-picked' : ''}`} aria-pressed={fix === i} onClick={() => setFix(i)} data-hotkey={String(i + 1)}>
               {ex.options[i] ? <Jp text={ex.options[i]!} furigana={aid.furigana} knownKanji={aid.knownKanji} spaced={false} /> : <span>Remove the word</span>}
             </button>
           ))}
@@ -357,7 +361,7 @@ function MistakeView({ ex, onResult }: { ex: MistakeExercise; onResult: (r: Exer
       )}
       {!result && (
         <div className="row">
-          <button type="button" className="btn btn-primary" onClick={check} disabled={tapped === null || fix === null}>
+          <button type="button" className="btn btn-primary" data-hotkey="Enter" data-hint="Enter" onClick={check} disabled={tapped === null || fix === null}>
             Check
           </button>
         </div>
@@ -432,7 +436,7 @@ function MatchView({ ex, onResult }: { ex: MatchExercise; onResult: (r: Exercise
       {!result && (
         <div className="row">
           <span className="small text-soft">Tap a Japanese line, then its meaning.</span>
-          <button type="button" className="btn btn-primary" onClick={check} disabled={!complete}>
+          <button type="button" className="btn btn-primary" data-hotkey="Enter" data-hint="Enter" onClick={check} disabled={!complete}>
             Check
           </button>
         </div>

@@ -1,0 +1,106 @@
+.ink-word {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: var(--s-3) 0 var(--s-2);
+}
+.ink-word svg {
+  overflow: visible;
+}
+.ink-stroke {
+  fill: none;
+  stroke: var(--sumi);
+  stroke-width: 6.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ink-fallback {
+  color: var(--sumi);
+  line-height: 1;
+}
+
+/* Hanko: a carved vermilion seal, slightly uneven like a real impression. */
+.ink-seal-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-left: var(--s-3);
+  align-self: flex-end;
+  margin-bottom: 6px;
+}
+.ink-seal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  writing-mode: vertical-rl;
+  padding: 6px 4px;
+  border-radius: 7px 5px 8px 6px;
+  /* Uneven ink: heavier at the bottom edge where the seal was pressed hardest. */
+  background:
+    radial-gradient(ellipse 80% 60% at 30% 22%, rgb(255 255 255 / 0.2), transparent 70%),
+    linear-gradient(to bottom, transparent 55%, rgb(120 20 10 / 0.25)),
+    var(--shu);
+  color: #fff7ee;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.35);
+  transform: rotate(-6deg);
+}
+.ink-ripple {
+  position: absolute;
+  inset: -6px;
+  border-radius: 12px;
+  border: 2px solid var(--shu);
+  opacity: 0;
+  pointer-events: none;
+}
+.ink-word svg {
+  width: clamp(50px, 15vw, 68px);
+  height: auto;
+}
+
+/* ── Home ink washes ──────────────────────────────────────────────────── */
+.ink-bubbles {
+  position: absolute;
+  inset: -48px -6% -24px;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ink-layer,
+.ink-drift,
+.ink-blob,
+.ink-drop {
+  will-change: transform;
+}
+.ink-layer {
+  position: absolute;
+}
+.ink-layer:last-child {
+  inset: 0;
+}
+.ink-blob {
+  --ink: var(--shu);
+  translate: -50% -50%;
+  background: radial-gradient(circle at 38% 36%, color-mix(in oklab, var(--ink) 26%, transparent) 0%, color-mix(in oklab, var(--ink) 12%, transparent) 55%, transparent 72%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 10%, transparent);
+}
+.ink-blob.tone-sakura { --ink: var(--sakura); }
+.ink-blob.tone-matcha { --ink: var(--matcha); }
+.ink-blob.tone-kin { --ink: var(--kin); }
+.ink-blob.tone-ai { --ink: var(--ai); }
+.ink-drop {
+  position: absolute;
+  bottom: 12%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff 0 18%, color-mix(in oklab, var(--shu) 35%, transparent) 60%, transparent 72%);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--shu) 25%, transparent);
+  opacity: 0;
+}
+.ink-word svg.ink-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}

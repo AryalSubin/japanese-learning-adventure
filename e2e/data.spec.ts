@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { completeVowelLesson } from './helpers';
+import { completeVowelLesson, dismissGuides } from './helpers';
+
+test.beforeEach(({ page }) => dismissGuides(page));
 
 test('exports a backup and restores it with REPLACE semantics', async ({ page }, testInfo) => {
   await completeVowelLesson(page);

@@ -1,24 +1,24 @@
-import { lazy } from 'react';
 import { createBrowserRouter, Link } from 'react-router';
 import { AppLayout } from '../components/layout/AppLayout';
+import { lazyPage } from './preload';
 
 // Every page is code-split; the service worker precaches all chunks, so lazy
-// loading never breaks offline use.
-const DashboardPage = lazy(() => import('../features/dashboard/DashboardPage'));
-const LearnPage = lazy(() => import('../features/learning/LearnPage'));
-const LessonPage = lazy(() => import('../features/learning/LessonPage'));
-const ChartPage = lazy(() => import('../features/hiragana/ChartPage'));
-const PracticePage = lazy(() => import('../features/quizzes/PracticePage'));
-const PracticeSessionPage = lazy(() => import('../features/quizzes/PracticeSessionPage'));
-const WritingPage = lazy(() => import('../features/writing/WritingPage'));
-const ProgressPage = lazy(() => import('../features/progress/ProgressPage'));
-const AdventurePage = lazy(() => import('../features/adventure/AdventurePage'));
-const CollectionPage = lazy(() => import('../features/collection/CollectionPage'));
-const SettingsPage = lazy(() => import('../features/settings/SettingsPage'));
-const FlashcardsPage = lazy(() => import('../features/flashcards/FlashcardsPage'));
-const ReadPage = lazy(() => import('../features/reading/ReadPage'));
-const ConversationPage = lazy(() => import('../features/reading/ConversationPage'));
-const DailyPage = lazy(() => import('../features/daily/DailyPage'));
+// loading never breaks offline use. lazyPage also preloads them when idle.
+const DashboardPage = lazyPage(() => import('../features/dashboard/DashboardPage'));
+const LearnPage = lazyPage(() => import('../features/learning/LearnPage'));
+const LessonPage = lazyPage(() => import('../features/learning/LessonPage'));
+const ChartPage = lazyPage(() => import('../features/hiragana/ChartPage'));
+const PracticePage = lazyPage(() => import('../features/quizzes/PracticePage'));
+const PracticeSessionPage = lazyPage(() => import('../features/quizzes/PracticeSessionPage'));
+const WritingPage = lazyPage(() => import('../features/writing/WritingPage'));
+const ProgressPage = lazyPage(() => import('../features/progress/ProgressPage'));
+const AdventurePage = lazyPage(() => import('../features/adventure/AdventurePage'));
+const CollectionPage = lazyPage(() => import('../features/collection/CollectionPage'));
+const SettingsPage = lazyPage(() => import('../features/settings/SettingsPage'));
+const FlashcardsPage = lazyPage(() => import('../features/flashcards/FlashcardsPage'));
+const ReadPage = lazyPage(() => import('../features/reading/ReadPage'));
+const ConversationPage = lazyPage(() => import('../features/reading/ConversationPage'));
+const DailyPage = lazyPage(() => import('../features/daily/DailyPage'));
 
 function NotFound() {
   return (

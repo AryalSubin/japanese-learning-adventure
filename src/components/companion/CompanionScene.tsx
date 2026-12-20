@@ -80,7 +80,7 @@ export function CompanionScene({ height = 260, greeting }: { height?: number; gr
             style={{ position: 'absolute', left: 'calc(50% + 4%)', top: '6%', zIndex: 3 }}
             initial={{ opacity: 0, y: 6, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, scale: 0.9, filter: 'blur(4px)', transition: { duration: 0.28 } }}
             aria-live="polite"
           >
             <PetBubble line={bubble} />

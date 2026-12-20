@@ -12,6 +12,7 @@ import { Icon } from '../../components/shared/Icon';
 import { ProgressBar, SpeakButton } from '../../components/shared/Bits';
 import { stepTransition } from '../../components/shared/motionPresets';
 import './quiz.css';
+import { usePageRevealed } from '../../motion/InkCurtain';
 
 interface Props {
   questions: QuizQuestion[];
@@ -40,6 +41,7 @@ const QUESTION_LABEL: Record<QuizQuestion['type'], string> = {
 };
 
 export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitMs, stopOnMistake, onFinish, onQuit }: Props) {
+  const revealed = usePageRevealed();
   const [state, dispatch] = useReducer(quizReducer, questions, (q) => initQuizSession(q, Date.now()));
   const settings = useSettings();
   const loadedSettings = useSettingsLoaded();
@@ -151,7 +153,7 @@ export function QuizRunner({ questions, kind, lessonId, romajiAssist, timeLimitM
       </div>
 
       <AnimatePresence mode="wait">
-        <motion.section key={q.id} className="quiz-card" variants={stepTransition} initial="initial" animate="animate" exit="exit" aria-labelledby={`${q.id}-label`}>
+        <motion.section key={q.id} className="quiz-card" variants={stepTransition} initial="initial" animate={revealed ? 'animate' : 'initial'} exit="exit" aria-labelledby={`${q.id}-label`}>
           <p id={`${q.id}-label`} className="quiz-label">
             {QUESTION_LABEL[q.type]}
           </p>

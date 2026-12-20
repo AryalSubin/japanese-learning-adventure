@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useNavigate } from 'react-router';
+import { featureActions } from '../../hooks/useFeatures';
 import { useSettingsLoaded } from '../../hooks/useLiveData';
 import { useSpeechStatus, useSpeak } from '../../hooks/useSpeech';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
@@ -110,6 +112,7 @@ export default function SettingsPage() {
   const speechStatus = useSpeechStatus();
   const speak = useSpeak();
   const toast = useUiStore((s) => s.toast);
+  const navigate = useNavigate();
   const update = (patch: Partial<Settings>) => void settingsRepository.update(getActiveProfileId(), patch);
 
   if (!settings) return <Loading />;
@@ -140,6 +143,30 @@ export default function SettingsPage() {
           checked={settings.autoPronounce}
           onChange={(autoPronounce) => update({ autoPronounce })}
         />
+      </Section>
+
+      <Section title="Sections" description="New learners start with Home and Lessons; Practice, Read and the rest open as lessons are finished.">
+        <Switch
+          label="Show every section now"
+          hint="For learners who already know some Japanese. Lessons still open in order."
+          checked={settings.showAllFeatures}
+          onChange={(on) => void featureActions.setShowAll(on)}
+        />
+        <div className="setting-row">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              void featureActions.replayOnboarding();
+              navigate('/');
+            }}
+          >
+            Show the welcome guide again
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={() => window.dispatchEvent(new Event('keyboard:help'))}>
+            Keyboard shortcuts
+          </button>
+        </div>
       </Section>
 
       <Section title="Reading help" description="How Japanese text is shown in conversations, grammar and exercises. “Match my level” fades help as you improve; you can override each one.">
@@ -207,6 +234,8 @@ export default function SettingsPage() {
           onChange={(petInExercises) => update({ petInExercises })}
         />
         <Switch label="Compact pet" hint="A smaller pet that takes less space." checked={settings.petCompact} disabled={!settings.petEnabled} onChange={(petCompact) => update({ petCompact })} />
+        <Switch label="Pet on every screen" hint="A small pet follows you around the app." checked={settings.petBuddy} disabled={!settings.petEnabled} onChange={(petBuddy) => update({ petBuddy })} />
+        <Switch label="Pet tells jokes" hint="Now and then, in Japanese with English underneath. Tap your pet for one any time." checked={settings.petJokes} disabled={!settings.petEnabled || !settings.petBuddy} onChange={(petJokes) => update({ petJokes })} />
       </Section>
 
       <Section title="Pronunciation voice" description="Speech uses the voices installed on your device and works offline when the voice is local.">

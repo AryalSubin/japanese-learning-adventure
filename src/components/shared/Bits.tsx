@@ -103,10 +103,17 @@ export function PageHeader({ title, ja, children }: { title: string; ja?: string
   return (
     <header className="page-header">
       <h1>
-        {title}
+        <span className="page-title-text">{title}</span>
         {ja && (
           <span className="ja-sub" lang="ja">
-            {ja}
+            <span className="visually-hidden">{ja}</span>
+            <span aria-hidden="true">
+              {[...ja].map((ch, i) => (
+                <span key={i} className="ja-char">
+                  {ch}
+                </span>
+              ))}
+            </span>
           </span>
         )}
       </h1>

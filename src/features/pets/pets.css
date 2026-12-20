@@ -113,3 +113,185 @@
   0%, 100% { transform: rotate(0deg); }
   50% { transform: rotate(6deg); }
 }
+
+/* ── The buddy that lives along the screen edge ──────────────────
+   The root sits at the pet's feet (moved by script); the body turns
+   round the corner and climbs the right-hand side. */
+.pet-buddy {
+  --size: 64px;
+  --rot: 0deg;
+  --face: 1;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.pet-buddy-body {
+  position: absolute;
+  left: calc(var(--size) / -2);
+  bottom: 0;
+  width: var(--size);
+  height: var(--size);
+  transform: rotate(var(--rot));
+  transform-origin: 50% 100%;
+  transition: opacity 0.4s ease;
+}
+.pet-buddy.in-focus .pet-buddy-body {
+  opacity: 0.85;
+}
+.pet-buddy-gait {
+  scale: var(--face) 1;
+  transition: scale 0.3s ease;
+}
+.pet-buddy.is-walking .pet-buddy-gait {
+  animation: pet-crawl 0.42s ease-in-out infinite;
+}
+@keyframes pet-crawl {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: -4deg;
+  }
+  50% {
+    translate: 0 -4px;
+    rotate: 4deg;
+  }
+}
+.pet-buddy-avatar {
+  pointer-events: auto;
+  display: block;
+  background: none;
+  border: 0;
+  padding: 0;
+  line-height: 0;
+  cursor: pointer;
+  filter: drop-shadow(0 5px 6px rgb(40 30 20 / 0.2));
+  -webkit-tap-highlight-color: transparent;
+}
+.pet-buddy-avatar svg {
+  width: var(--size);
+  height: var(--size);
+}
+.pet-buddy-avatar:focus-visible {
+  outline: 2.5px solid var(--text);
+  outline-offset: 3px;
+  border-radius: 50%;
+}
+.pet-buddy-avatar:active {
+  scale: 0.92;
+}
+
+.pet-buddy-bubble {
+  pointer-events: auto;
+  position: absolute;
+  bottom: calc(var(--size) + 12px);
+  width: max-content;
+  max-width: min(300px, calc(100vw - 32px));
+  background: var(--paper);
+  border: 1.5px solid var(--line-strong);
+  border-radius: 16px;
+  padding: 10px 14px 8px;
+  box-shadow: var(--shadow-2);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.pet-buddy[data-side='right'] .pet-buddy-bubble {
+  right: -14px;
+  border-bottom-right-radius: 4px;
+  transform-origin: 90% 100%;
+}
+.pet-buddy[data-side='left'] .pet-buddy-bubble {
+  left: -14px;
+  border-bottom-left-radius: 4px;
+  transform-origin: 10% 100%;
+}
+/* Climbing the right-hand side: speak to the left. */
+.pet-buddy[data-edge='right'] .pet-buddy-bubble {
+  right: calc(var(--size) + 14px);
+  bottom: calc(var(--size) / -2);
+  border-radius: 16px 16px 4px 16px;
+}
+.pet-buddy[data-edge='right'][data-vert='top'] .pet-buddy-bubble {
+  bottom: auto;
+  top: calc(var(--size) / -2);
+  border-radius: 16px 4px 16px 16px;
+}
+.pet-buddy-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  width: 14px;
+  height: 14px;
+  background: var(--paper);
+  border-right: 1.5px solid var(--line-strong);
+  border-bottom: 1.5px solid var(--line-strong);
+  transform: rotate(45deg);
+}
+.pet-buddy[data-side='right'] .pet-buddy-bubble::after {
+  right: 36px;
+}
+.pet-buddy[data-side='left'] .pet-buddy-bubble::after {
+  left: 36px;
+}
+.pet-buddy[data-edge='right'] .pet-buddy-bubble::after {
+  right: -8px;
+  left: auto;
+  bottom: 18px;
+  transform: rotate(-45deg);
+}
+.pet-buddy[data-edge='right'][data-vert='top'] .pet-buddy-bubble::after {
+  bottom: auto;
+  top: 18px;
+}
+.pet-buddy-bubble .pet-bubble-text {
+  display: grid;
+  gap: 4px;
+}
+.pet-buddy-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  border-top: 1px dashed var(--line);
+  padding-top: 6px;
+}
+.pet-buddy-more {
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--shu, #c3352b);
+  cursor: pointer;
+}
+.pet-buddy-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  display: grid;
+  place-items: center;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+/* Toasts make room for the buddy. */
+:root.has-buddy .toast-stack {
+  bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 760px) {
+  .pet-buddy {
+    --size: 52px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pet-buddy.is-walking .pet-buddy-gait {
+    animation: none;
+  }
+}

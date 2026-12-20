@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router';
 import { useActiveCompanion, useCompletedLessons, useGameState, useLearnerStats, useLevel, useSettings, useTodayMissions } from '../../hooks/useLiveData';
 import { useReading, useSkillProgress } from '../../hooks/useReading';
@@ -22,7 +22,13 @@ import { Icon } from '../../components/shared/Icon';
 import { Loading, ProgressBar, Seal } from '../../components/shared/Bits';
 import { useDaily } from '../daily/useDaily';
 import { STEP_META } from '../daily/stepMeta';
+import { useFeatures } from '../../hooks/useFeatures';
+import { getSection } from '../../app/features';
+import { InkBubbles } from '../../motion/InkBubbles';
+import { gsap, motionLevel, useGSAP } from '../../motion/gsap';
 import './dashboard.css';
+import { usePageRevealed } from '../../motion/InkCurtain';
+import { useMasonry } from '../../motion/useMasonry';
 
 function timeGreeting(hour: number): { ja: string; en: string } {
   if (hour < 11) return { ja: 'おはよう', en: 'Good morning' };
@@ -37,6 +43,27 @@ export default function DashboardPage() {
   const level = useLevel();
   const companion = useActiveCompanion();
   const settings = useSettings();
+  const features = useFeatures();
+  const heroRef = useRef<HTMLElement>(null);
+  const ready = Boolean(completed && stats && game && level);
+  const revealed = usePageRevealed();
+  const gridRef = useRef<HTMLDivElement>(null);
+  useMasonry(gridRef, ready);
+
+  // The lesson's first characters are dealt onto the table like cards.
+  useGSAP(
+    () => {
+      if (!ready || !revealed || motionLevel() === 'minimal') return;
+      const tiles = heroRef.current?.querySelectorAll('.dash-preview-kana');
+      if (!tiles?.length) return;
+      if (motionLevel() === 'reduced') {
+        gsap.fromTo(tiles, { opacity: 0 }, { opacity: 1, duration: 0.3, stagger: 0.04 });
+        return;
+      }
+      gsap.fromTo(tiles, { y: 26, x: -18, rotate: () => gsap.utils.random(-14, 14), opacity: 0, scale: 0.86 }, { y: 0, x: 0, rotate: 0, opacity: 1, scale: 1, duration: 0.8, stagger: 0.07, ease: 'expo.out', delay: 0.25, clearProps: 'transform,opacity' });
+    },
+    { dependencies: [ready, revealed], scope: heroRef },
+  );
 
   // Today's missions are generated on first visit each day (idempotent).
   useEffect(() => {
@@ -64,10 +91,14 @@ export default function DashboardPage() {
         .filter((i) => i !== undefined)
     : [];
   const isFresh = lessonsDone === 0;
+  const has = (id: Parameters<typeof features.unlocked.has>[0]) => features.unlocked.has(id);
+  const trackOpen = (id: string) => trackPrerequisites(id, completed).length === 0;
+  const openTracks = TRACK_ORDER.filter(trackOpen).length;
 
   return (
     <div className="page dashboard">
-      <section className="dash-hero">
+      <section className="dash-hero" ref={heroRef}>
+        <InkBubbles />
         <div className="dash-hero-text">
           <p className="dash-greeting">
             <span lang="ja" className="kana">
@@ -96,7 +127,7 @@ export default function DashboardPage() {
                   <Icon name="play" size={18} />
                   {isFresh ? 'Start lesson 1' : 'Continue learning'}
                 </Link>
-                {stats.reviewsDue > 0 && (
+                {stats.reviewsDue > 0 && has('flashcards') && (
                   <Link to="/flashcards?due=1" className="btn btn-secondary btn-lg">
                     Review {stats.reviewsDue} due
                   </Link>
@@ -123,6 +154,7 @@ export default function DashboardPage() {
         </div>
       </section>
 
+      {!isFresh && (
       <section className="dash-stats" aria-label="Script mastery">
         <div className="stat">
           <span className="value">
@@ -134,6 +166,7 @@ export default function DashboardPage() {
           <ProgressBar value={stats.basicKanaLearned} max={46} label="Hiragana" />
           <span className="label">Basic hiragana learned</span>
         </div>
+        {(trackOpen('katakana') || stats.basicKatakanaLearned > 0) && (
         <div className="stat">
           <span className="value">
             {stats.basicKatakanaLearned}
@@ -144,6 +177,8 @@ export default function DashboardPage() {
           <ProgressBar value={stats.basicKatakanaLearned} max={46} label="Katakana" />
           <span className="label">Basic katakana learned</span>
         </div>
+        )}
+        {(trackOpen('kanji') || stats.kanjiLearned > 0) && (
         <div className="stat">
           <span className="value">
             {stats.kanjiLearned}
@@ -154,6 +189,7 @@ export default function DashboardPage() {
           <ProgressBar value={stats.kanjiLearned} max={KANJI_ITEMS.length} label="Kanji" />
           <span className="label">Kanji learned</span>
         </div>
+        )}
         <div className="stat">
           <span className="value dash-streak">
             <Icon name="flame" size={22} />
@@ -164,16 +200,55 @@ export default function DashboardPage() {
           </span>
         </div>
       </section>
+      )}
 
-      <div className="dash-grid">
-        <DailyCard />
-        <TracksCard completed={completed} />
-        <VocabularyCard />
-        <ReadingCard />
-        {settings.petEnabled && <PetCard />}
-        <MissionsCard />
+      <div className="dash-grid masonry" ref={gridRef}>
+        {has('daily') && <DailyCard />}
+        {features.next && <ComingUpCard next={features.next} lessonsDone={features.lessonsCompleted} />}
+        {openTracks > 1 && <TracksCard completed={completed} />}
+        {stats.wordsLearned > 0 && <VocabularyCard />}
+        {has('read') && <ReadingCard />}
+        {settings.petEnabled && has('pets') && <PetCard />}
+        {!isFresh && <MissionsCard />}
       </div>
     </div>
+  );
+}
+
+/** What opens next, so the learner knows something is coming and where. */
+function ComingUpCard({ next, lessonsDone }: { next: NonNullable<ReturnType<typeof useFeatures>['next']>; lessonsDone: number }) {
+  const left = next.at - lessonsDone;
+  const names = next.features.map((f) => f.label);
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  return (
+    <section className="card stack dash-coming" aria-labelledby="coming-h">
+      <div className="section-title">
+        <h2 id="coming-h">Coming up</h2>
+        <span className="small text-faint">
+          {left} lesson{left === 1 ? '' : 's'} to go
+        </span>
+      </div>
+      <ul className="dash-coming-list">
+        {next.features.map((f) => (
+          <li key={f.id}>
+            <span className="dash-coming-icon">
+              <Icon name={f.icon} size={22} />
+              <span className="dash-coming-lock">
+                <Icon name="lock" size={12} />
+              </span>
+            </span>
+            <span className="stack" style={{ gap: 0 }}>
+              <strong>{f.label}</strong>
+              <span className="small text-soft">in {getSection(f.section).label}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="small text-soft">
+        Finish {left === 1 ? 'one more lesson' : `${left} more lessons`} to open {list}.
+      </p>
+      <ProgressBar value={lessonsDone} max={next.at} label="Lessons until the next unlock" />
+    </section>
   );
 }
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { CompanionAvatar } from '../../components/companion/CompanionAvatar';
 import { useUiStore } from '../../stores/uiStore';
@@ -18,6 +18,13 @@ export function PetCorner({ context }: { context: string }) {
   const mood = useUiStore((s) => s.companionMood);
   const line = useUiStore((s) => s.companionLine);
   const [hidden, setHidden] = useState(hiddenThisSession);
+  const shown = Boolean(pet.inExercises && pet.record && pet.def && !hidden);
+  const setPetCorner = useUiStore((s) => s.setPetCorner);
+  useEffect(() => {
+    if (!shown) return;
+    setPetCorner(1);
+    return () => setPetCorner(-1);
+  }, [shown, setPetCorner]);
   if (!pet.inExercises || !pet.record || !pet.def || hidden) return null;
   const size = pet.compact ? 64 : 92;
 
@@ -30,7 +37,7 @@ export function PetCorner({ context }: { context: string }) {
             className="pet-corner-bubble"
             initial={{ opacity: 0, y: 6, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, scale: 0.6, y: 20, filter: 'blur(4px)', transition: { duration: 0.3, ease: [0.7, 0, 0.84, 0] } }}
             role="status"
           >
             <PetBubble line={line} />

@@ -1,0 +1,176 @@
+/* ── Welcome guide ────────────────────────────────────────────────────── */
+.guide-dialog {
+  width: min(480px, 100%);
+}
+.guide-dialog .dialog-actions {
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.guide-body {
+  display: grid;
+  gap: var(--s-4);
+  min-height: 190px;
+  align-content: start;
+}
+.guide-hero {
+  font-size: clamp(2.6rem, 9vw, 3.6rem);
+  color: var(--shu);
+  text-align: center;
+  line-height: 1.2;
+  padding: var(--s-3) 0;
+}
+.guide-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-3);
+}
+.guide-steps li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--s-3);
+}
+.guide-step-icon,
+.guide-section-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--washi);
+  color: var(--shu);
+}
+.guide-sections {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--s-2);
+  text-align: center;
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--text-faint);
+}
+.guide-sections li {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-1);
+}
+.guide-sections li .guide-section-icon {
+  background: transparent;
+  border: 1.5px dashed var(--line-strong);
+  color: var(--text-faint);
+}
+.guide-sections li.is-open {
+  color: var(--text);
+}
+.guide-sections li.is-open .guide-section-icon {
+  background: var(--sumi);
+  border-color: var(--sumi);
+  color: var(--paper);
+}
+.guide-new-sample {
+  display: inline-block;
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: var(--shu);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.guide-dots {
+  display: flex;
+  gap: 6px;
+}
+.guide-dots span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--line-strong);
+  transition: width var(--dur) var(--ease-out), background var(--dur);
+}
+.guide-dots span.is-on {
+  width: 20px;
+  border-radius: 4px;
+  background: var(--shu);
+}
+
+/* ── Unlock note ──────────────────────────────────────────────────────── */
+.unlock-list {
+  list-style: none;
+  margin: var(--s-3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+.unlock-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--s-3);
+  align-items: start;
+  padding: var(--s-3);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color var(--dur-fast);
+}
+.unlock-item:hover,
+.unlock-item:focus-visible {
+  border-color: var(--shu);
+}
+.unlock-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--shu-soft);
+  color: var(--shu-deep);
+}
+.unlock-text {
+  display: grid;
+  gap: 2px;
+}
+.unlock-where {
+  color: var(--text-faint);
+}
+
+/* ── Unlock stamps and flight ─────────────────────────────────────────── */
+.unlock-icon {
+  position: relative;
+}
+.unlock-ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid var(--shu);
+  opacity: 0;
+  pointer-events: none;
+}
+.flight-ghost {
+  position: fixed;
+  z-index: 400;
+  margin: 0;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  box-shadow: 0 12px 28px -10px rgb(42 38 34 / 0.55);
+}
+.flight-ghost .unlock-ripple {
+  display: none;
+}
+.flight-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid var(--sakura);
+  pointer-events: none;
+}

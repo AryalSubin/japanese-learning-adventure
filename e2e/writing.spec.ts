@@ -1,4 +1,7 @@
 import { test, expect } from '@playwright/test';
+import { dismissGuides } from './helpers';
+
+test.beforeEach(({ page }) => dismissGuides(page));
 
 test('drawing strokes on the canvas produces feedback', async ({ page }) => {
   await page.goto('/writing/' + encodeURIComponent('い'));

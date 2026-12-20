@@ -1,4 +1,6 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { lastPointer } from '../../motion/InteractionFX';
+import { gsap, motionLevel } from '../../motion/gsap';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { popIn } from './motionPresets';
@@ -18,12 +20,26 @@ interface DialogProps {
 export function Dialog({ open, title, onClose, children, actions, dismissible = true, className }: DialogProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  const [origin, setOrigin] = useState({ x: lastPointer.x, y: lastPointer.y });
+  useLayoutEffect(() => {
+    if (open) setOrigin({ x: lastPointer.x, y: lastPointer.y });
+  }, [open]);
+
+  // The panel's contents cascade in after it lands.
+  useLayoutEffect(() => {
+    if (!open || motionLevel() !== 'full') return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const parts = [...panel.children];
+    const tween = gsap.fromTo(parts, { y: 22, opacity: 0, filter: 'blur(6px)' }, { y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.7, stagger: 0.06, delay: 0.12, ease: 'silk', clearProps: 'transform,opacity,filter' });
+    return () => void tween.revert();
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
-    const focusable = panel?.querySelector<HTMLElement>('[data-autofocus], button, [href], input, select, textarea');
+    const focusable = panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel?.querySelector<HTMLElement>('button, [href], input, select, textarea');
     (focusable ?? panel)?.focus();
 
     const onKey = (e: KeyboardEvent) => {
@@ -50,7 +66,7 @@ export function Dialog({ open, title, onClose, children, actions, dismissible = 
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      previous?.focus?.();
+      previous?.focus?.({ preventScroll: true });
     };
   }, [open, dismissible, onClose]);
 
@@ -59,9 +75,10 @@ export function Dialog({ open, title, onClose, children, actions, dismissible = 
       {open && (
         <motion.div
           className="dialog-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+          // Ink spreads out from wherever the learner tapped, and drains back there.
+          initial={{ clipPath: `circle(0px at ${origin.x}px ${origin.y}px)`, opacity: 0.6 }}
+          animate={{ clipPath: `circle(150vmax at ${origin.x}px ${origin.y}px)`, opacity: 1, transition: { duration: 0.7, ease: [0.16, 1, 0.3, 1] } }}
+          exit={{ clipPath: `circle(0px at ${origin.x}px ${origin.y}px)`, opacity: 0.4, transition: { duration: 0.45, ease: [0.7, 0, 0.84, 0], delay: 0.06 } }}
           onMouseDown={(e) => {
             if (dismissible && e.target === e.currentTarget) onClose();
           }}

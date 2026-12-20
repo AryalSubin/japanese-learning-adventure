@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { getStrokeTemplates, STROKE_VIEWBOX } from './recognition/templates';
 import './writing.css';
+import { usePageRevealed } from '../../motion/InkCurtain';
 
 interface Props {
   character: string;
@@ -20,6 +21,7 @@ const GAP_SECONDS = 0.25;
  * the finished character is shown with numbers instead of animating.
  */
 export function StrokeOrderAnimation({ character, size = 220, loop = false, showNumbers = true }: Props) {
+  const revealed = usePageRevealed();
   const strokes = getStrokeTemplates(character);
   const reduced = useReducedMotion();
   const [run, setRun] = useState(0);
@@ -53,7 +55,7 @@ export function StrokeOrderAnimation({ character, size = 220, loop = false, show
                 key={i}
                 d={s.d}
                 initial={{ pathLength: 0, opacity: 0 }}
-                animate={{ pathLength: 1, opacity: 1 }}
+                animate={revealed ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0 }}
                 transition={{
                   pathLength: { delay: i * (STROKE_SECONDS + GAP_SECONDS), duration: STROKE_SECONDS, ease: 'easeInOut' },
                   opacity: { delay: i * (STROKE_SECONDS + GAP_SECONDS), duration: 0.01 },
