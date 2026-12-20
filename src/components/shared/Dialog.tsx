@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { lastPointer } from '../../motion/InteractionFX';
-import { gsap, motionLevel } from '../../motion/gsap';
+import { gsap, motionLevel, blur } from '../../motion/gsap';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { popIn } from './motionPresets';
@@ -31,7 +31,7 @@ export function Dialog({ open, title, onClose, children, actions, dismissible = 
     const panel = panelRef.current;
     if (!panel) return;
     const parts = [...panel.children];
-    const tween = gsap.fromTo(parts, { y: 22, opacity: 0, filter: 'blur(6px)' }, { y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.7, stagger: 0.06, delay: 0.12, ease: 'silk', clearProps: 'transform,opacity,filter' });
+    const tween = gsap.fromTo(parts, { y: 22, opacity: 0, filter: blur(6) }, { y: 0, opacity: 1, filter: blur(0), duration: 0.7, stagger: 0.06, delay: 0.12, ease: 'silk', clearProps: 'transform,opacity,filter' });
     return () => void tween.revert();
   }, [open]);
 

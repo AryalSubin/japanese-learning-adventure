@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { gsap, motionLevel, useGSAP } from './gsap';
+import { gsap, LITE, motionLevel, useGSAP } from './gsap';
 import './ink.css';
 
 /** Soft ink-wash shapes: colour, position (% of the layer), size (px), depth for parallax. */
@@ -29,7 +29,13 @@ export function InkBubbles() {
 
   useGSAP(
     () => {
-      if (motionLevel() !== 'full' || !root.current) return;
+      if (!root.current) return;
+      // Light devices: the washes keep their organic shapes but hold still (no endless loops).
+      if (LITE) {
+        gsap.utils.toArray<HTMLElement>('.ink-blob', root.current).forEach((blob) => gsap.set(blob, { borderRadius: radius() }));
+        return;
+      }
+      if (motionLevel() !== 'full') return;
       const tweens: gsap.core.Tween[] = [];
 
       gsap.utils.toArray<HTMLElement>('.ink-blob', root.current).forEach((blob) => {

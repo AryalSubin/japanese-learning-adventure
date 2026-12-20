@@ -1,3 +1,4 @@
+import { blur } from '../../motion/gsap';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { ChoiceExercise, Exercise, ExerciseAnswer, ExerciseResult, MatchExercise, MistakeExercise, OrderExercise } from '../../types/exercise';
@@ -100,7 +101,7 @@ export function ExerciseRunner({ exercises, onFinish, speakerLabel, title }: Pro
           className="ex-card"
           initial={{ opacity: 0, y: 10 }}
           animate={revealed ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }}
-          exit={{ opacity: 0, y: -14, scale: 0.97, filter: 'blur(4px)', transition: { duration: 0.22, ease: [0.7, 0, 0.84, 0] } }}
+          exit={{ opacity: 0, y: -14, scale: 0.97, filter: blur(4), transition: { duration: 0.22, ease: [0.7, 0, 0.84, 0] } }}
           transition={{ duration: 0.2 }}
           aria-labelledby={`${ex.id}-p`}
         >

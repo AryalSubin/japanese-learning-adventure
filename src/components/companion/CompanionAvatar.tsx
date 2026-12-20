@@ -3,7 +3,25 @@ import { getCompanion, STARTER_COMPANION_ID } from '../../game/companions/defini
 import type { CompanionMood } from '../../stores/uiStore';
 import { companionMoods } from '../shared/motionPresets';
 import { ANCHORS, PetBody } from './PetArt';
+import { LITE } from '../../motion/gsap';
 import './companion.css';
+
+/**
+ * Light devices: pets blink and wag in short bursts on one shared clock,
+ * instead of endless animations that restyle every frame. Between bursts a
+ * pet costs nothing.
+ */
+if (LITE && typeof window !== 'undefined') {
+  const root = document.documentElement;
+  const pulse = (cls: string, every: number, lasts: number) =>
+    setInterval(() => {
+      if (document.hidden) return;
+      root.classList.add(cls);
+      setTimeout(() => root.classList.remove(cls), lasts);
+    }, every);
+  pulse('pets-blink', 4300, 260);
+  pulse('pets-wag', 5600, 1500);
+}
 
 interface Props {
   companionId: string;
@@ -22,10 +40,14 @@ interface Props {
  */
 export function CompanionAvatar({ companionId, outfitId, accessoryId, mood = 'idle', size = 160, still = false, title }: Props) {
   const def = getCompanion(companionId) ?? getCompanion(STARTER_COMPANION_ID)!;
-  const animate = still ? undefined : companionMoods[mood];
+  // Endless moods (idle bob, sleepy breathing) run as CSS on the GPU, never as per-frame script.
+  const looping = mood === 'idle' || mood === 'sleepy';
+  const animate = still || looping ? undefined : companionMoods[mood];
   const a = ANCHORS[def.art];
 
+  // The bob lives on an HTML wrapper: browsers can only hand an animation to the GPU on HTML boxes, not <svg>.
   return (
+    <span className={`companion-bob ${!still && looping ? `loop-${mood}` : ''}`}>
     <motion.svg
       className={`companion-avatar pet-${def.art} ${still ? 'is-still' : ''}`}
       width={size}
@@ -54,6 +76,7 @@ export function CompanionAvatar({ companionId, outfitId, accessoryId, mood = 'id
       </g>
       {!still && <MoodEffects mood={mood} eyes={a.eyes} />}
     </motion.svg>
+    </span>
   );
 }
 

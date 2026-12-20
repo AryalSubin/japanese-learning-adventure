@@ -1,3 +1,4 @@
+import { blur } from '../../motion/gsap';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { CompanionAvatar } from '../../components/companion/CompanionAvatar';
@@ -37,7 +38,7 @@ export function PetCorner({ context }: { context: string }) {
             className="pet-corner-bubble"
             initial={{ opacity: 0, y: 6, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.6, y: 20, filter: 'blur(4px)', transition: { duration: 0.3, ease: [0.7, 0, 0.84, 0] } }}
+            exit={{ opacity: 0, scale: 0.6, y: 20, filter: blur(4), transition: { duration: 0.3, ease: [0.7, 0, 0.84, 0] } }}
             role="status"
           >
             <PetBubble line={line} />

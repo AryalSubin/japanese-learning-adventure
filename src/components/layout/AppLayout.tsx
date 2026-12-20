@@ -15,7 +15,7 @@ import { SoundToggle } from './SoundToggle';
 import { UnlockNote, WelcomeGuide } from './Guide';
 import { FEATURES, SECTIONS, featureForHubPath, featuresIn, sectionForPath } from '../../app/features';
 import { featureActions, useFeatures } from '../../hooks/useFeatures';
-import { gsap, motionLevel } from '../../motion/gsap';
+import { gsap, motionLevel, blur } from '../../motion/gsap';
 import { useGlide } from '../../motion/useGlide';
 import { PageShell, navFx } from '../../motion/PageShell';
 import { InkCurtain } from '../../motion/InkCurtain';
@@ -201,7 +201,7 @@ function useNavEntrance(containerRef: React.RefObject<HTMLElement | null>, ids: 
         const node = el.querySelector(`[data-nav="${id}"]`);
         if (!node) return;
         if (motionLevel() === 'full') {
-          gsap.fromTo(node, { opacity: 0, scale: 0.4, filter: 'blur(6px)' }, { opacity: 1, scale: 1, filter: 'blur(0px)', duration: 0.7, delay: 0.15 + i * 0.08, ease: 'back.out(2.2)', clearProps: 'filter,transform' });
+          gsap.fromTo(node, { opacity: 0, scale: 0.4, filter: blur(6) }, { opacity: 1, scale: 1, filter: blur(0), duration: 0.7, delay: 0.15 + i * 0.08, ease: 'back.out(2.2)', clearProps: 'filter,transform' });
         } else {
           gsap.fromTo(node, { opacity: 0 }, { opacity: 1, duration: 0.3 });
         }

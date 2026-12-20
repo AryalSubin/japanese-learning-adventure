@@ -32,6 +32,24 @@ export function motionLevel(): MotionLevel {
   return 'full';
 }
 
+/**
+ * Phones, tablets and low-powered machines get the light version of every
+ * effect: the same choreography, built only from transform and opacity
+ * (no blur, no SVG filters, no 3D, no blend modes) and shorter. Decided once
+ * at start-up; CSS can follow it through `html[data-lite]`.
+ */
+export const LITE: boolean = (() => {
+  if (typeof window === 'undefined' || typeof matchMedia !== 'function') return false;
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const small = matchMedia('(max-width: 900px)').matches;
+  const weak = (navigator.hardwareConcurrency ?? 8) <= 4 || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
+  return coarse || small || weak;
+})();
+if (LITE && typeof document !== 'undefined') document.documentElement.dataset.lite = '';
+
+/** A blur for motion values that costs nothing on light devices. `blur(0)` is the settled state. */
+export const blur = (px: number) => (LITE ? 'none' : `blur(${px}px)`);
+
 /** A confident deceleration, used for arrivals. */
 export const EASE_ARRIVE = 'expo.out';
 /** For anything that leaves: quicker, accelerating away. */

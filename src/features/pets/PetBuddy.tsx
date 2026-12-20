@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { CompanionAvatar } from '../../components/companion/CompanionAvatar';
@@ -11,7 +11,7 @@ import { getCompanion } from '../../game/companions/definitions';
 import { pickJoke } from '../../game/companions/jokePicker';
 import type { Joke, JokeTopic } from '../../game/companions/jokes';
 import { useCurtainClear } from '../../motion/InkCurtain';
-import { gsap, motionLevel } from '../../motion/gsap';
+import { gsap, motionLevel, blur } from '../../motion/gsap';
 import { PetBubble } from './PetBubble';
 import './pets.css';
 
@@ -26,7 +26,8 @@ import './pets.css';
  */
 
 const FIRST_JOKE_MS = 25_000;
-const JOKE_GAP_MS = 45_000;
+/** A new joke on its own only once the last one is five minutes old; tap or "Another" any time. */
+const JOKE_GAP_MS = 5 * 60_000;
 const SLEEPY_AFTER_MS = 120_000;
 /** Crawling speed, px per second. */
 const SPEED = 85;
@@ -82,6 +83,25 @@ function track(size: number) {
   return { at, length, home: Math.max(0, bottomLen - size * 0.3), W };
 }
 
+/** Nudge a speech bubble so all of it is on screen (under the top bar, above the bottom nav). */
+function fitBubble(el: HTMLElement | null) {
+    if (!el) return;
+    el.style.translate = '';
+    const keep = el.style.transform;
+    el.style.transform = 'none';
+    const r = el.getBoundingClientRect();
+    el.style.transform = keep;
+    const top = (document.querySelector('.app-topbar')?.getBoundingClientRect().bottom ?? 0) + 8;
+    const nav = document.querySelector('.bottom-nav')?.getBoundingClientRect();
+    const bottom = (nav && nav.top > window.innerHeight / 2 && nav.height ? nav.top : window.innerHeight) - 8;
+    const dx = r.left < 8 ? 8 - r.left : r.right > window.innerWidth - 8 ? window.innerWidth - 8 - r.right : 0;
+    const dy = r.top < top ? top - r.top : r.bottom > bottom ? bottom - r.bottom : 0;
+    if (dx || dy) el.style.translate = `${Math.round(dx)}px ${Math.round(dy)}px`;
+    // Its tail can't point at the pet once nudged a long way.
+    if (Math.abs(dx) > 40 || Math.abs(dy) > 40) el.dataset.nudged = '';
+    else delete el.dataset.nudged;
+}
+
 export function PetBuddy() {
   const settings = useSettings();
   const record = useActiveCompanion();
@@ -99,9 +119,16 @@ export function PetBuddy() {
   const taps = useRef<number[]>([]);
   const lastActive = useRef(Date.now());
   const lastJoke = useRef(Date.now() - JOKE_GAP_MS + FIRST_JOKE_MS);
+  /** The edge track, measured once (per walk and on resize), never per frame. */
+  const trackRef = useRef<ReturnType<typeof track> | null>(null);
+  const measure = () => (trackRef.current = track(window.innerWidth <= 760 ? SIZE_MOBILE : SIZE));
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const hovering = useRef(false);
+  /** A joke is on screen (it stays, and the pet stays put, until it's closed). */
+  const jokeOpen = useRef(false);
+  const lastJokeSeen = useRef<Joke | null>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
   const saying = useRef(false);
   saying.current = said !== null;
 
@@ -130,41 +157,54 @@ export function PetBuddy() {
     timers.current = [];
   };
 
-  /** Close the bubble after `ms`, unless you're reading it (hovering or focused). */
+  /**
+   * Close a short line after `ms`, unless you're reading it (hovering or focused).
+   * Jokes never close by themselves: they stay until you close them.
+   */
   const hideIn = useCallback((ms: number) => {
     clearTimeout(hideTimer.current);
     hideTimer.current = setTimeout(() => {
-      if (hovering.current) return;
+      if (hovering.current || jokeOpen.current) return;
       setSaid(null);
     }, ms);
   }, []);
 
-  /** Tell a joke: deadpan delivery, then it cracks itself up. */
+
+
+  /**
+   * Tell a joke. `fresh`: a new one ("Another", or the last is over five
+   * minutes old); otherwise the last joke again, so there's time to get it.
+   */
   const tellJoke = useCallback(
-    (asked: boolean) => {
+    (asked: boolean, fresh = true) => {
       clearTimers();
       halt.current();
-      lastJoke.current = Date.now();
-      const joke = pickJoke({ topic, known });
+      const again = !fresh && lastJokeSeen.current;
+      const joke = again ? lastJokeSeen.current! : pickJoke({ topic, known });
+      if (!again) lastJoke.current = Date.now();
+      lastJokeSeen.current = joke;
+      jokeOpen.current = true;
       setSaid((s) => ({ joke, asked, n: (s?.n ?? 0) + 1 }));
       setMood('thinking');
-      const read = 1600 + joke.en.length * 22;
-      const punch = Math.min(read, 3200);
+      const punch = again ? 400 : Math.min(1600 + joke.en.length * 22, 3200);
       later(() => setMood('laugh'), punch);
       later(() => setMood('happy'), punch + 1600);
       later(() => setMood('idle'), punch + 3000);
-      hideIn(Math.max(9000, read + 5000));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [topic, known, hideIn],
+    [topic, known],
   );
+  const closeJoke = () => {
+    jokeOpen.current = false;
+    hovering.current = false;
+    setSaid(null);
+  };
 
   /** Put the pet at track position t (no re-render: straight to the DOM). */
   const place = useCallback((t: number, facing?: 1 | -1) => {
     const el = rootRef.current;
     if (!el) return;
-    const size = window.innerWidth <= 760 ? SIZE_MOBILE : SIZE;
-    const tr = track(size);
+    const tr = trackRef.current ?? measure();
     pos.current.t = Math.max(0, Math.min(tr.length, t));
     const p = tr.at(pos.current.t);
     el.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`;
@@ -175,6 +215,8 @@ export function PetBuddy() {
     // High on the wall, speech hangs down instead of up.
     el.dataset.vert = p.y < window.innerHeight / 2 ? 'top' : 'bottom';
     if (facing) el.style.setProperty('--face', String(facing));
+    // Moved with something open (tucked away for a lesson, a resize): keep it on screen.
+    if (bubbleRef.current) fitBubble(bubbleRef.current);
   }, []);
 
   // Answers and events elsewhere: mirror the store's mood, with feeling.
@@ -188,7 +230,7 @@ export function PetBuddy() {
     return () => clearTimeout(t);
   }, [storeMood, visible]);
   useEffect(() => {
-    if (!visible || !storeLine) return;
+    if (!visible || !storeLine || jokeOpen.current) return;
     setSaid((s) => ({ line: storeLine, asked: false, n: (s?.n ?? 0) + 1 }));
     hideIn(5000);
   }, [storeLine, visible, hideIn]);
@@ -204,10 +246,13 @@ export function PetBuddy() {
   // Place it on first show, and keep it on the edge when the window changes size.
   useEffect(() => {
     if (!visible) return;
-    const size = window.innerWidth <= 760 ? SIZE_MOBILE : SIZE;
-    if (pos.current.t < 0) pos.current.t = track(size).home;
+    const tr = measure();
+    if (pos.current.t < 0) pos.current.t = tr.home;
     place(pos.current.t, 1);
-    const onResize = () => place(pos.current.t);
+    const onResize = () => {
+      measure();
+      place(pos.current.t);
+    };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, [visible, place]);
@@ -243,8 +288,7 @@ export function PetBuddy() {
       }
       if (still) return rest(6000);
       // Crawl a little way, mostly; sometimes a long trek.
-      const size = window.innerWidth <= 760 ? SIZE_MOBILE : SIZE;
-      const tr = track(size);
+      const tr = measure();
       const from = pos.current.t;
       const reach = Math.random() < 0.25 ? tr.length : 380;
       const to = Math.max(0, Math.min(tr.length, from + (Math.random() - 0.5) * 2 * reach));
@@ -285,8 +329,7 @@ export function PetBuddy() {
   // In focus mode, tuck it back to its corner so it's out of the way.
   useEffect(() => {
     if (!visible || !focusMode) return;
-    const size = window.innerWidth <= 760 ? SIZE_MOBILE : SIZE;
-    const home = track(size).home;
+    const home = measure().home;
     walk.current?.kill();
     walk.current = gsap.to(pos.current, { t: home, duration: 0.6, ease: 'power2.inOut', onUpdate: () => place(pos.current.t) });
   }, [focusMode, visible, place]);
@@ -298,6 +341,24 @@ export function PetBuddy() {
     },
     [],
   );
+  // Tapping anywhere outside the bubble (except the pet, which handles itself) puts it away.
+  const open = said !== null;
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (!t || t.closest('.pet-buddy-bubble, .pet-buddy-avatar')) return;
+      jokeOpen.current = false;
+      hovering.current = false;
+      setSaid(null);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [open]);
+
+  // Keep the speech bubble fully on screen, whichever corner the pet is in.
+  useLayoutEffect(() => fitBubble(bubbleRef.current), [said?.n]);
+
   useEffect(() => {
     document.documentElement.classList.toggle('has-buddy', visible);
     return () => document.documentElement.classList.remove('has-buddy');
@@ -313,13 +374,20 @@ export function PetBuddy() {
       taps.current = [];
       clearTimers();
       setMood('love');
-      setSaid((s) => ({ line: { ja: 'だいすき ！', en: 'Love you!' }, asked: true, n: (s?.n ?? 0) + 1 }));
+      // Hearts, but an open joke stays where it is.
+      if (!jokeOpen.current) {
+        setSaid((s) => ({ line: { ja: 'だいすき ！', en: 'Love you!' }, asked: true, n: (s?.n ?? 0) + 1 }));
+        hideIn(3500);
+      }
       later(() => setMood('idle'), 2200);
-      hideIn(3500);
       return;
     }
-    if (settings.petJokes) tellJoke(true);
-    else {
+    if (settings.petJokes) {
+      // A joke on screen: tapping the pet puts it away. No joke: the last one
+      // again, or a new one once the last is five minutes old.
+      if (jokeOpen.current) closeJoke();
+      else tellJoke(true, !lastJokeSeen.current || Date.now() - lastJoke.current > JOKE_GAP_MS);
+    } else {
       setMood('happy');
       later(() => setMood('idle'), 1200);
     }
@@ -343,15 +411,16 @@ export function PetBuddy() {
         {shown && (
           <motion.div
             key={said!.n}
+            ref={bubbleRef}
             className="pet-buddy-bubble"
             role={said!.asked ? 'status' : undefined}
             onPointerEnter={enter}
             onPointerLeave={leave}
             onFocus={enter}
             onBlur={leave}
-            initial={{ opacity: 0, y: 14, scale: 0.85, filter: 'blur(4px)' }}
-            animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', transition: { type: 'spring', stiffness: 320, damping: 22 } }}
-            exit={{ opacity: 0, y: 8, scale: 0.9, filter: 'blur(4px)', transition: { duration: 0.22 } }}
+            initial={{ opacity: 0, y: 14, scale: 0.85, filter: blur(4) }}
+            animate={{ opacity: 1, y: 0, scale: 1, filter: blur(0), transition: { type: 'spring', stiffness: 320, damping: 22 } }}
+            exit={{ opacity: 0, y: 8, scale: 0.9, filter: blur(4), transition: { duration: 0.22 } }}
           >
             <PetBubble line={{ ja: shown.ja, en: shown.en }} />
             {said!.joke && (
@@ -362,10 +431,7 @@ export function PetBuddy() {
                 <button
                   type="button"
                   className="pet-buddy-close"
-                  onClick={() => {
-                    hovering.current = false;
-                    setSaid(null);
-                  }}
+                  onClick={closeJoke}
                   aria-label="Close"
                 >
                   <Icon name="close" size={14} />

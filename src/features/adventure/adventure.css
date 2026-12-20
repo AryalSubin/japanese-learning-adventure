@@ -59,13 +59,13 @@
   stroke-width: 4;
   stroke-linecap: round;
   opacity: 0.6;
-  animation: wm-wave 6s ease-in-out infinite;
 }
-@keyframes wm-wave {
-  50% {
-    translate: 14px 4px;
-    opacity: 0.25;
-  }
+/* Nothing loops inside the map's SVG: one moving mark there repaints the whole
+   world every frame. Living things (pet, boat, finds) are HTML on their own layers. */
+.wm-land .anim-sway,
+.wm-land .anim-lantern,
+.wm-land .anim-float {
+  animation: none;
 }
 .wm-shallows {
   fill: #cfe5e1;
@@ -124,15 +124,24 @@
   text-anchor: middle;
 }
 .wm-boat {
+  position: absolute;
+  z-index: 2;
+  width: 140px;
+  height: 120px;
+  margin: -90px 0 0 -70px;
+  pointer-events: none;
   animation: wm-bob 3.2s ease-in-out infinite;
+}
+.wm-boat svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 @keyframes wm-bob {
   50% {
-    transform: translateY(-6px) rotate(-3deg);
+    transform: translateY(-8px) rotate(-3deg);
   }
-}
-.wm-cloud {
-  animation: wm-drift 14s ease-in-out infinite alternate;
 }
 .wm-cloud path:first-child {
   fill: #fdfbf7;
@@ -147,15 +156,6 @@
   stroke-width: 2.5;
   stroke-linecap: round;
   opacity: 0.6;
-}
-@keyframes wm-drift {
-  to {
-    transform: translateX(46px);
-  }
-}
-.wm-viewport.is-moving .wm-cloud,
-.wm-viewport.is-moving .wm-wave {
-  animation-play-state: paused;
 }
 
 /* The open sea in the middle: the map's title, as an old chart would have it. */
@@ -361,17 +361,24 @@
   color: #9c917d;
 }
 .wm-stop.is-here .wm-disc {
+  position: relative;
   border-color: var(--shu);
-  box-shadow:
-    0 5px 0 var(--shu-deep),
-    0 0 0 8px rgb(195 53 43 / 0.18);
-  animation: wm-here 2.4s ease-in-out infinite;
+  box-shadow: 0 5px 0 var(--shu-deep);
+}
+/* The pulse is a ring that only scales and fades: no repaint. */
+.wm-stop.is-here .wm-disc::before {
+  content: '';
+  position: absolute;
+  inset: -11px;
+  border-radius: 50%;
+  border: 8px solid rgb(195 53 43 / 0.2);
+  animation: wm-here 2.4s ease-out infinite;
 }
 @keyframes wm-here {
-  50% {
-    box-shadow:
-      0 5px 0 var(--shu-deep),
-      0 0 0 16px rgb(195 53 43 / 0.06);
+  70%,
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
   }
 }
 .wm-stop.is-selected .wm-disc {
@@ -725,9 +732,17 @@
   .wm-stop.is-here .wm-disc,
   .wm-item.available .wm-item-btn,
   .wm-card,
-  .wm-wave,
   .wm-boat,
-  .wm-cloud {
+  .wm-stop.is-here .wm-disc::before {
     animation: none;
   }
+}
+
+/* While the map moves, its own little loops rest: each one is a layer the
+   browser would otherwise re-stack against every label, every frame. */
+.wm-viewport.is-moving .wm-pet,
+.wm-viewport.is-moving .wm-boat,
+.wm-viewport.is-moving .wm-stop.is-here .wm-disc::before,
+.wm-viewport.is-moving .wm-item.available .wm-item-btn {
+  animation: none;
 }

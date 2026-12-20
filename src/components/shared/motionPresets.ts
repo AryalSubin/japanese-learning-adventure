@@ -1,4 +1,5 @@
 import type { TargetAndTransition, Transition, Variants } from 'motion/react';
+import { LITE, blur } from '../../motion/gsap';
 
 /**
  * Shared Motion presets so animations stay consistent and are tuned in one
@@ -10,7 +11,7 @@ export const softSpring: Transition = { type: 'spring', stiffness: 180, damping:
 export const easeOut: Transition = { duration: 0.32, ease: [0.22, 1, 0.36, 1] };
 
 /** Lesson steps and quiz cards turn like pages: in from the right with a slight 3D turn, out to the left. */
-export const stepTransition: Variants = {
+const stepFull: Variants = {
   initial: { transformPerspective: 1200, opacity: 0, x: 70, rotateY: -14, scale: 0.97, filter: 'blur(6px)' },
   animate: {
     transformPerspective: 1200,
@@ -24,21 +25,34 @@ export const stepTransition: Variants = {
   },
   exit: { transformPerspective: 1200, opacity: 0, x: -60, rotateY: 12, scale: 0.96, filter: 'blur(6px)', transition: { duration: 0.24, ease: [0.7, 0, 0.84, 0] } },
 };
+/** Light devices: the same page turn, flat (transform and opacity only). */
+const stepLite: Variants = {
+  initial: { opacity: 0, x: 48 },
+  animate: { opacity: 1, x: 0, transition: { type: 'spring', stiffness: 260, damping: 28, opacity: { duration: 0.2 } } },
+  exit: { opacity: 0, x: -36, transition: { duration: 0.16, ease: [0.7, 0, 0.84, 0] } },
+};
+export const stepTransition: Variants = LITE ? stepLite : stepFull;
 
 /** The single orchestrated moment: a new character appearing in a lesson. */
 export const characterReveal: Variants = {
-  initial: { opacity: 0, scale: 0.6, rotate: -6, filter: 'blur(6px)' },
+  initial: { opacity: 0, scale: 0.6, rotate: -6, filter: blur(6) },
   animate: {
     opacity: 1,
     scale: 1,
     rotate: 0,
-    filter: 'blur(0px)',
+    filter: blur(0),
     transition: { type: 'spring', stiffness: 160, damping: 14, mass: 0.9 },
   },
 };
 
 /** Dialogs rise into focus: a little travel, a little blur clearing, a soft spring. */
-export const popIn: Variants = {
+export const popIn: Variants = LITE
+  ? {
+      initial: { opacity: 0, scale: 0.94, y: 24 },
+      animate: { opacity: 1, scale: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 26, opacity: { duration: 0.2 } } },
+      exit: { opacity: 0, scale: 0.96, y: 16, transition: { duration: 0.18, ease: [0.7, 0, 0.84, 0] } },
+    }
+  : {
   initial: { opacity: 0, scale: 0.86, y: 40, rotateX: 18, filter: 'blur(10px)' },
   animate: {
     opacity: 1,

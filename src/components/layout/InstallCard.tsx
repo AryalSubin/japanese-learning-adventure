@@ -1,3 +1,4 @@
+import { blur } from '../../motion/gsap';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { dismissInstallCard, isInstallCardDismissed, promptInstall, useInstallState } from '../../services/installService';
@@ -57,7 +58,7 @@ export function InstallCard() {
           aria-labelledby="install-card-title"
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0, transition: { delay: 0.6, duration: 0.35, ease: 'easeOut' } }}
-          exit={{ opacity: 0, y: 40, scale: 0.94, filter: 'blur(6px)', transition: { duration: 0.32, ease: [0.7, 0, 0.84, 0] } }}
+          exit={{ opacity: 0, y: 40, scale: 0.94, filter: blur(6), transition: { duration: 0.32, ease: [0.7, 0, 0.84, 0] } }}
         >
           <img className="install-card-icon" src={ICON_SRC} alt="" width={48} height={48} />
           <div className="install-card-text">

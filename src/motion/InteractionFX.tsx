@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { gsap, motionLevel } from './gsap';
+import { gsap, motionLevel, LITE } from './gsap';
 import './fx.css';
 
 /** Where the pointer last went down (dialogs open from here). */
@@ -87,7 +87,7 @@ export function InteractionFX() {
         window.addEventListener('pointerup', release);
         window.addEventListener('pointercancel', release);
       }
-      if (target.closest(INTERACTIVE)) burst(e.clientX, e.clientY, target.closest('.btn-primary, .btn-accent, .section-tab, .choice') ? 11 : 7);
+      if (target.closest(INTERACTIVE)) burst(e.clientX, e.clientY, (target.closest('.btn-primary, .btn-accent, .section-tab, .choice') ? 11 : 7) >> (LITE ? 1 : 0));
     });
 
     // ── Card tilt and glare ──

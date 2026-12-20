@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { gsap, motionLevel } from './gsap';
+import { gsap, motionLevel, LITE } from './gsap';
 import './curtain.css';
 
 /**
@@ -87,7 +87,7 @@ export function InkCurtain({ intro }: { intro?: Label }) {
   const covered = useRef(Boolean(intro) && startsCovered);
   const tl = useRef<gsap.core.Timeline | null>(null);
   // The intro holds long enough to be read, however fast the first page is.
-  const holdUntil = useRef(covered.current ? performance.now() + 1400 : 0);
+  const holdUntil = useRef(covered.current ? performance.now() + (LITE ? 700 : 1400) : 0);
 
   useLayoutEffect(() => {
     const el = root.current!;

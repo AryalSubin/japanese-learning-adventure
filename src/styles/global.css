@@ -153,3 +153,28 @@ body,
   width: 0;
   height: 0;
 }
+
+/* Nothing may widen the page sideways: on phones a too-wide layout makes the
+   browser zoom the whole app out. `clip` (unlike hidden) keeps sticky working. */
+html,
+body {
+  overflow-x: clip;
+}
+
+/* ── Light devices (html[data-lite], see motion/gsap.ts) ───────────────
+   Same look, cheaper paint: no blend modes, no SVG filters, no soft shadows
+   that re-render while things move. */
+html[data-lite] .paper-wash {
+  mix-blend-mode: normal;
+}
+html[data-lite] .paper.is-painted .paper-section .paper-wash {
+  opacity: 0.3;
+}
+html[data-lite] .paper-glyph g,
+html[data-lite] .wm-land [filter] {
+  filter: none;
+}
+html[data-lite] .pet-buddy-avatar,
+html[data-lite] .wm-pet {
+  filter: none;
+}

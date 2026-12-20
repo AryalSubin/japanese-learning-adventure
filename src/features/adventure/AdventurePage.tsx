@@ -129,16 +129,26 @@ function WorldMap({ world, worlds, completed, owned, companion }: WorldMapProps)
   const viewportRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
   const moving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const lastScale = useRef(0);
 
   const onView = (v: View) => {
     const vp = viewportRef.current;
     if (!vp) return;
     // Far out, the map shows islands and their names; closer in, regions and stops.
-    vp.dataset.zoom = v.s < 0.3 ? 'world' : v.s < 0.55 ? 'far' : v.s < 0.85 ? 'mid' : 'near';
-    vp.style.setProperty('--inv', String(Math.max(1, 0.75 / v.s)));
-    vp.style.setProperty('--isle', String(Math.min(4.2, Math.max(1, 0.62 / v.s))));
+    // Touch styles only when the zoom really changed: a plain drag restyles nothing.
+    if (Math.abs(v.s - lastScale.current) > 0.004) {
+      lastScale.current = v.s;
+      const zoom = v.s < 0.3 ? 'world' : v.s < 0.55 ? 'far' : v.s < 0.85 ? 'mid' : 'near';
+      if (vp.dataset.zoom !== zoom) vp.dataset.zoom = zoom;
+      // Set on the few labels that use them, not on the map: a custom property on
+      // the map would restyle every element in the world each frame of a zoom.
+      const inv = Math.max(1, 0.75 / v.s).toFixed(3);
+      const isle = Math.min(4.2, Math.max(1, 0.62 / v.s)).toFixed(3);
+      vp.querySelectorAll<HTMLElement>('.wm-sign').forEach((el) => el.style.setProperty('--inv', inv));
+      vp.querySelectorAll<HTMLElement>('.wm-isle-title').forEach((el) => el.style.setProperty('--isle', isle));
+    }
     // Only promote to a GPU layer while moving, so the map is sharp at rest.
-    vp.classList.add('is-moving');
+    if (!vp.classList.contains('is-moving')) vp.classList.add('is-moving');
     clearTimeout(moving.current);
     moving.current = setTimeout(() => vp.classList.remove('is-moving'), 160);
     // Which island you're looking at (none when you see the whole world).
@@ -242,7 +252,7 @@ function WorldMap({ world, worlds, completed, owned, companion }: WorldMapProps)
         onKeyDown={firstTouch}
       >
         <div ref={worldRef} className="wm-world" style={{ width: world.width, height: world.height }}>
-          <Terrain world={world} chapterStates={chapterStates} completed={completed} hereIsland={here.island} nextLane={nextLane} />
+          <Terrain world={world} chapterStates={chapterStates} completed={completed} hereIsland={here.island} />
 
           <div className="wm-cartouche" style={{ left: world.centre.x, top: world.centre.y }} aria-hidden="true">
             <span className="wm-cartouche-ja kana" lang="ja">
@@ -250,6 +260,9 @@ function WorldMap({ world, worlds, completed, owned, companion }: WorldMapProps)
             </span>
             <span className="wm-cartouche-en">The Islands of Words</span>
           </div>
+
+          {/* A boat sailing on to your next island (HTML, so its bobbing doesn't repaint the map). */}
+          {nextLane && <Boat x={nextLane.mid.x} y={nextLane.mid.y} angle={nextLane.mid.angle} />}
 
           {world.islands.map((isl) => {
             const info = worlds.find((w) => w.id === isl.id)!;
@@ -412,13 +425,11 @@ function Terrain({
   chapterStates,
   completed,
   hereIsland,
-  nextLane,
 }: {
   world: Archipelago;
   chapterStates: Map<string, 'locked' | 'available' | 'completed'>;
   completed: Set<string>;
   hereIsland: string;
-  nextLane?: Archipelago['lanes'][number];
 }) {
   const { width, height } = world;
   // Wave marks on the sea, placed once, kept off the land.
@@ -462,7 +473,7 @@ function Terrain({
         ))}
       </g>
       {waves.map((w, i) => (
-        <path key={i} d={`M${w.x},${w.y} q16,-11 32,0 t32,0 t32,0`} className="wm-wave" style={{ animationDelay: `${(i % 9) * -0.7}s`, transform: `scale(${w.s})`, transformOrigin: `${w.x}px ${w.y}px` }} />
+        <path key={i} d={`M${w.x},${w.y} q16,-11 32,0 t32,0 t32,0`} className="wm-wave" transform={`translate(${w.x} ${w.y}) scale(${w.s}) translate(${-w.x} ${-w.y})`} />
       ))}
 
       {/* Sea routes, in learning order; drawn under the land so they run from shore to shore. */}
@@ -508,8 +519,6 @@ function Terrain({
         );
       })}
 
-      {/* A boat sailing on to your next island. */}
-      {nextLane && <Boat x={nextLane.mid.x} y={nextLane.mid.y} angle={nextLane.mid.angle} />}
     </svg>
   );
 }
@@ -532,15 +541,17 @@ function Compass({ x, y }: { x: number; y: number }) {
 function Boat({ x, y, angle }: { x: number; y: number; angle: number }) {
   const flip = Math.abs(angle) > 90;
   return (
-    <g transform={`translate(${x} ${y}) scale(${flip ? -1.6 : 1.6} 1.6)`}>
-      <g className="wm-boat">
+    <div className="wm-boat" style={{ left: x, top: y }} aria-hidden="true">
+      <svg viewBox="-50 -64 100 84">
+      <g transform={`scale(${flip ? -1 : 1} 1)`}>
         <path d="M-34,0 Q0,22 34,0 L28,-4 L-28,-4 Z" fill="#8a5a3b" stroke="#2a2622" strokeWidth="2.5" strokeLinejoin="round" />
         <path d="M-2,-4 L-2,-58" stroke="#2a2622" strokeWidth="3" />
         <path d="M0,-56 Q26,-34 24,-10 L0,-10 Z" fill="#fdfbf7" stroke="#2a2622" strokeWidth="2.5" strokeLinejoin="round" />
         <path d="M-4,-56 Q-20,-36 -20,-12 L-4,-12 Z" fill="#c3352b" stroke="#2a2622" strokeWidth="2.5" strokeLinejoin="round" />
         <path d="M-46,10 q10,-6 20,0 M24,10 q10,-6 20,0" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" />
       </g>
-    </g>
+      </svg>
+    </div>
   );
 }
 
@@ -581,7 +592,7 @@ function Clouds({ box, seed }: { box: { x: number; y: number; w: number; h: numb
     <g className="wm-clouds">
       {clouds.map((c, i) => (
         <g key={i} transform={`translate(${c.x} ${c.y}) scale(${c.k})`}>
-          <g className="wm-cloud" style={{ animationDelay: `${i * -3.1}s` }}>
+          <g className="wm-cloud">
             <path d="M-120,30 a40,40 0 0 1 20,-62 a55,55 0 0 1 95,-22 a48,48 0 0 1 80,18 a38,38 0 0 1 45,66 Z" />
             <path d="M-40,8 a16,16 0 1 1 22,-10 M50,4 a14,14 0 1 1 20,-8" className="wm-cloud-curl" />
           </g>

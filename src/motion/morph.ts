@@ -1,4 +1,4 @@
-import { gsap } from './gsap';
+import { gsap, blur } from './gsap';
 
 /**
  * Container transform: the card you tap grows into the page it opens.
@@ -68,7 +68,7 @@ export function expandFrom(card: HTMLElement): Promise<void> {
         { left: r.left, top: r.top, width: r.width, height: r.height, borderRadius: radius, boxShadow: '0 10px 30px rgb(30 26 22 / 0.12)' },
         { left: 0, top: 0, width: vw, height: vh, borderRadius: 0, boxShadow: '0 40px 120px rgb(30 26 22 / 0.3)', duration: 0.62, ease: 'silk' },
       )
-      .to(ghost, { opacity: 0, scale: 1.08, filter: 'blur(6px)', duration: 0.28, ease: 'power2.in' }, 0)
+      .to(ghost, { opacity: 0, scale: 1.08, filter: blur(6), duration: 0.28, ease: 'power2.in' }, 0)
       .to(el, { backgroundColor: paper(), duration: 0.45, ease: 'power1.inOut' }, 0.15);
   });
 }

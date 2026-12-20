@@ -156,3 +156,60 @@
     animation: none !important;
   }
 }
+
+/* Endless moods: compositor-only (`translate` on an HTML box), no script and no repaint per frame. */
+.companion-bob {
+  display: inline-block;
+  line-height: 0;
+  vertical-align: middle;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .companion-bob.loop-idle {
+    animation: pet-idle-bob 3.6s ease-in-out infinite;
+  }
+  .companion-bob.loop-sleepy {
+    animation: pet-sleepy-breathe 4s ease-in-out infinite;
+  }
+}
+@keyframes pet-idle-bob {
+  50% {
+    translate: 0 -5px;
+  }
+}
+@keyframes pet-sleepy-breathe {
+  50% {
+    translate: 0 2px;
+  }
+}
+
+/* Light devices: scenery inside SVG pictures holds still (moving it repaints the
+   whole picture every frame). Pets keep their bob, wag and blink. */
+html[data-lite] .scene-cloud,
+html[data-lite] .scene .anim-sway,
+html[data-lite] .scene .anim-lantern,
+html[data-lite] .companion-avatar .pet-ears,
+html[data-lite] .companion-avatar .pet-flippers {
+  animation: none !important;
+}
+html[data-lite] .companion-avatar:not(.is-still) .pet-tail,
+html[data-lite] .companion-avatar:not(.is-still) .pet-eyes {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-lite].pets-wag .companion-avatar:not(.is-still) .pet-tail {
+    animation: pet-wag 0.75s ease-in-out 2;
+  }
+  html[data-lite].pets-blink .companion-avatar:not(.is-still) .pet-eyes {
+    animation: pet-blink-once 0.24s ease-in-out;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+}
+@keyframes pet-blink-once {
+  50% {
+    transform: scaleY(0.1);
+  }
+}
+html[data-lite] .scene-petal:nth-child(n + 5) {
+  display: none;
+}

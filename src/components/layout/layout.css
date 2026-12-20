@@ -211,7 +211,7 @@
 /* ── Install card ─────────────────────────────────────────────────────── */
 .install-card {
   position: fixed;
-  z-index: 250;
+  z-index: 44; /* under the ink curtain (45), over the page */
   left: calc(var(--rail-width, 0px) + var(--s-4));
   bottom: calc(var(--s-4) + env(safe-area-inset-bottom));
   width: min(420px, calc(100vw - 2rem));
@@ -596,4 +596,18 @@
   .section-tabs {
     transition: none;
   }
+}
+
+/* The tabs line up with the page under them: narrower pages pull them in too. */
+.app-main:has(.daily-page) .section-tabs {
+  max-width: 52rem;
+}
+.app-main:has(.settings-page) .section-tabs {
+  max-width: 880px;
+}
+.app-main:has(.conversation-page) .section-tabs {
+  max-width: 50rem;
+}
+.app-main:has(.lesson-page) .section-tabs {
+  max-width: 940px;
 }

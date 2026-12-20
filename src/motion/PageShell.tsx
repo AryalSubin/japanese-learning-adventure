@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { usePresence } from 'motion/react';
-import { gsap, motionLevel, ScrollTrigger, SplitText } from './gsap';
+import { gsap, LITE, motionLevel, ScrollTrigger, SplitText } from './gsap';
 import { curtain, UNCOVER_AT } from './InkCurtain';
 import { dissolve, expandFrom, isMorphing, takeSource } from './morph';
 import { FEATURES, SECTIONS, featureForHubPath, sectionForPath } from '../app/features';
@@ -76,6 +76,7 @@ function entrance(page: Element, opts: { delay: number; slideDir: number }) {
   }
   const vh = window.innerHeight;
   const inView = blocks.filter((b) => b.getBoundingClientRect().top < vh);
+  if (LITE) return entranceLite(page, inView, opts);
   const tl = gsap.timeline({ delay: opts.delay });
 
   splitHeading(tl, page.querySelector('.page-title-text, .dash-title'), 0);
@@ -88,6 +89,7 @@ function entrance(page: Element, opts: { delay: number; slideDir: number }) {
   tl.fromTo(inView, from, { x: 0, y: 0, opacity: 1, scale: 1, rotateX: 0, skewX: 0, duration: 1.15, stagger, ease: 'silk', clearProps: 'transform,opacity' }, 0.05);
   tl.fromTo(inView.slice(0, 2), { filter: 'blur(8px)' }, { filter: 'blur(0px)', duration: 0.8, stagger: 0.08, ease: 'power2.out', clearProps: 'filter' }, 0.05);
   countUp(tl, page, 0.3);
+  return tl;
 
   // Everything further down waits below the fold and rises as it scrolls in.
   const later = notNested([...page.querySelectorAll(':scope > *, .card, .panel, [class*="grid"] > *, [class*="list"] > li')]).filter((el) => el.getBoundingClientRect().top >= vh);
@@ -99,6 +101,19 @@ function entrance(page: Element, opts: { delay: number; slideDir: number }) {
       onEnter: (batch) => gsap.to(batch, { y: 0, opacity: 1, rotateX: 0, duration: 1.1, stagger: 0.09, ease: 'silk', clearProps: 'transform,opacity' }),
     });
   }
+}
+
+/**
+ * Light devices: a short, flat rise (transform and opacity only), numbers and
+ * bars still fill. Nothing waits below the fold, so nothing can be left
+ * half-shown, and nothing pokes outside the screen while it moves.
+ */
+function entranceLite(page: Element, inView: HTMLElement[], opts: { delay: number; slideDir: number }) {
+  const tl = gsap.timeline({ delay: opts.delay });
+  const from = opts.slideDir ? { x: 28 * opts.slideDir, opacity: 0 } : { y: 22, opacity: 0 };
+  tl.fromTo(inView, from, { x: 0, y: 0, opacity: 1, duration: 0.42, stagger: Math.min(0.05, 0.3 / Math.max(1, inView.length)), ease: 'power3.out', clearProps: 'transform,opacity' }, 0);
+  countUp(tl, page, 0.1);
+  return tl;
 }
 
 /**
@@ -121,6 +136,11 @@ export function PageShell({ children }: { children: ReactNode }) {
       gsap.to(el, { opacity: 0, duration: 0.15, onComplete: () => safeToRemove?.() });
       return;
     }
+    if (LITE && navFx.kind === 'slide') {
+      // Phones, between tabs: a quick flat slide. Section changes still get the ink curtain below.
+      gsap.to(el, { opacity: 0, x: -24 * navFx.dir, duration: 0.14, ease: 'power2.in', onComplete: () => safeToRemove?.() });
+      return;
+    }
     if (navFx.kind === 'slide') {
       gsap.to(el, { x: -90 * navFx.dir, opacity: 0, skewX: 4 * navFx.dir, duration: 0.34, ease: 'power3.in', onComplete: () => safeToRemove?.() });
       return;
@@ -141,6 +161,7 @@ export function PageShell({ children }: { children: ReactNode }) {
     const root = ref.current;
     if (!root) return;
     let ctx: gsap.Context | undefined;
+    let safety: ReturnType<typeof setTimeout> | undefined;
     let started = false;
     // Under the ink, the page's own CSS animations wait (see .page-held).
     const held = curtain.isCovered();
@@ -161,7 +182,15 @@ export function PageShell({ children }: { children: ReactNode }) {
       void curtain.reveal();
       dissolve();
       // From under the ink, the entrance starts as the ink clears the content, not while it is still covered.
-      ctx = gsap.context(() => entrance(page, { delay: fromCurtain ? UNCOVER_AT - 0.06 : 0, slideDir: !fromCurtain && kind === 'slide' ? dir : 0 }), root);
+      let tl: gsap.core.Timeline | undefined;
+      ctx = gsap.context(() => {
+        tl = entrance(page, { delay: fromCurtain ? UNCOVER_AT - 0.06 : 0, slideDir: !fromCurtain && kind === 'slide' ? dir : 0 }) ?? undefined;
+      }, root);
+      // Safety net: if frames were starved (a busy phone, a backgrounded tab), never leave a page half-shown.
+      safety = setTimeout(() => {
+        if (tl && tl.progress() < 1) tl.progress(1);
+        release();
+      }, 3200);
     };
     const find = () => root.querySelector('.page');
     const first = find();
@@ -189,6 +218,7 @@ export function PageShell({ children }: { children: ReactNode }) {
       release();
       mo?.disconnect();
       clearTimeout(fallback);
+      clearTimeout(safety);
       ctx?.revert();
     };
   }, []);
